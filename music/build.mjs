@@ -19,15 +19,18 @@ function compile(id, song) {
     const cells = Array.from({ length: ROWS }, () => Array.from({ length: TRACKS }, () => ({ period: 0, ins: 0, fx: 0, arg: 0 }))), put = (row, ch, o) => Object.assign(cells[row][ch], o);
     const chords = P.chords.split(' ').map(chordOf), where = `${id}/${name}`;
     chords.forEach((c, bar) => {
-      const at = bar * 16, bassInst = P.bassInst || 'bass', bass = (Array.isArray(P.bass) ? P.bass[bar] : P.bass).split(' '), root = near(c.pc, bassInst === 'dub' ? 36 : 31);
+      const at = bar * 16, bassInst = P.bassInst || 'bass', bass = (Array.isArray(P.bass) ? P.bass[bar] : P.bass).split(' '), root = near(c.pc, bassInst === 'dub' ? 36 : 28);
       if (bass.length !== 16) throw new Error(`${where} bass bar ${bar} has ${bass.length} steps`);
       bass.forEach((s, i) => { if (s !== '.') put(at + i, BASS, { period: period(root + +s, bassInst, where), ins: slot(bassInst), ...(i % 4 ? { fx: 12, arg: INSTRUMENTS[bassInst].vol - 8 } : {}) }); });
       const drums = P.drums[bar]; if (drums.length !== 16) throw new Error(`${where} drums bar ${bar} has ${drums.length} steps`);
       [...(P.hats || '')].forEach((d, i) => { if (d !== '.') put(at + i, HAT, { period: PERIODS[24], ins: slot(DRUMS[d]), ...(d === 'H' && i % 4 ? { fx: 12, arg: 13 } : {}) }); });
       [...drums].forEach((d, i) => { if (d === '.') return; const [inst, n] = [DRUMS[d]].flat(); if ('HOC'.includes(d)) { put(at + i, HAT, { period: PERIODS[24], ins: slot(inst), fx: 0, arg: 0 }); return; } put(at + i, DRUM, { period: PERIODS[n ?? 24], ins: slot(inst), ...(d === 'S' && i % 8 !== 4 ? { fx: 12, arg: 26 + (drums.slice(8) === 'SSSSSSSS' ? (i - 8) * 4 : 10) } : {}) }); });
       if (P.rise && bar === 3) put(at, VOICE, { period: PERIODS[24], ins: slot('rise') });
-      for (const h of P.chord) for (let i = 0, on = (k) => h.rhythm[k] !== '.'; i < 16; i++) {
-        if (h.arp) { const n = near(c.pc, 60), [a, b] = c.steps; put(at + i, ARP, { fx: 0, arg: a << 4 | b }); if (on(i)) put(at + i, ARP, { period: period(n + (h.rhythm[i] === 'X' ? 12 : 0), h.arp, where), ins: slot(h.arp) }); }
+      for (const h of P.chord.filter((l) => l.riff)) h.riff.split(' ').forEach((s, i) => {                  // 0 = palm mute on the root, 3! = ringing chord three semitones up
+        if (s === '.') return; const k = s.endsWith('!') ? 'guitar' : 'chug'; put(at + i, PAD, { period: period(near(c.pc, 40) + parseInt(s), k, where), ins: slot(k), fx: 0, arg: 0 });
+      });
+      for (const h of P.chord.filter((l) => l.rhythm)) for (let i = 0, on = (k) => h.rhythm[k] !== '.'; i < 16; i++) {
+        if (h.arp) { const n = near(c.pc, 48), [a, b] = c.steps; put(at + i, ARP, { fx: 0, arg: a << 4 | b }); if (on(i)) put(at + i, ARP, { period: period(n + (h.rhythm[i] === 'X' ? 12 : 0), h.arp, where), ins: slot(h.arp) }); }
         if (h.pad && on(i)) { const k = h.pad + (c.minor ? 'Min' : 'Maj'); put(at + i, PAD, { period: period(near(c.pc, 48), k, where), ins: slot(k), ...(i ? { fx: 9, arg: 12 } : h.vol ? { fx: 12, arg: h.vol } : {}) }); }   // repeats skip the slow attack
         if (h.hit && on(i)) put(at + i, VOICE, { period: period(near(c.pc, 48), h.hit, where), ins: slot(h.hit) });
       }

@@ -17,7 +17,7 @@ export function parseMod(bytes) {
 }
 
 export class ModPlayer {
-  constructor(mod, rate, { loop = true, separation = 0.45, cutoff = 6500 } = {}) {
+  constructor(mod, rate, { loop = true, separation = 0.45, cutoff = 9000 } = {}) {
     Object.assign(this, { mod, rate, loop, side: separation, pole: 1 - Math.exp(-2 * Math.PI * cutoff / rate), order: 0, row: 0, tick: 0, speed: 6, bpm: 125, left: 0, ended: false, lp: [0, 0] });
     this.ch = Array.from({ length: mod.channels }, () => ({ s: null, pos: 0, period: 0, base: 0, out: 0, vol: 0, target: 0, glide: 0, vibPos: 0, vib: 0, offset: 0, fx: 0, arg: 0, note: null }));
   }
