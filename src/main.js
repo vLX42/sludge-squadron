@@ -1,0 +1,102 @@
+import * as THREE from 'three/webgpu';
+import { pass, vec3, vec4, screenUV, length, smoothstep, mix, luminance, Fn } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { makeNoiseTexture } from './noise.js';
+import { makeHeightTexture, heightAt } from './river.js';
+import { createSimulation } from './simulation.js';
+import { createWater } from './water.js';
+import { createLand } from './land.js';
+import { createParticles } from './particles.js';
+import { createSound } from './sound.js';
+import { createGame, SCROLL } from './game.js';
+
+const $ = (id) => document.getElementById(id);
+if (!navigator.gpu) { $('fail').hidden = false; throw new Error('WebGPU not available'); }
+
+const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+let ratio = Math.min(devicePixelRatio, 1.5); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+document.body.prepend(renderer.domElement);
+await renderer.init();
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fb4b8);
+const camera = new THREE.PerspectiveCamera(36, 1, 5, 120);
+// Low sun ahead and to the right, so its mirror image lands in the upper right of the screen
+const sunDir = new THREE.Vector3(0.42, 0.64, -0.64).normalize(), sunColor = new THREE.Color(1, 0.94, 0.82);
+const sun = new THREE.DirectionalLight(sunColor, 4.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 42, bottom: -42, near: 1, far: 140 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xbcd6e6, 0x3a4426, 1.15));
+
+const noiseTex = makeNoiseTexture(), heightTex = makeHeightTexture();
+const sim = createSimulation(heightTex), land = createLand({ heightTex, noiseTex });
+const water = createWater({ sim, heightTex, noiseTex, sunDir, sunColor }), fx = createParticles(noiseTex, 1400), sound = createSound();
+scene.add(land.group, water.mesh, fx.mesh);
+
+// Film look: bloom, cool shadows, vignette
+const view = pass(scene, camera), image = view.getTextureNode(), taint = water.u.taint;
+const pipeline = new THREE.RenderPipeline(renderer);
+const glow = bloom(image, 0.26, 0.4, 1.1);
+pipeline.outputNode = Fn(() => {
+  const c = image.rgb.add(glow.rgb).toVar(), l = luminance(c);
+  c.assign(mix(vec3(l), c, mix(1.06, 0.8, taint)).mul(mix(mix(vec3(0.92, 1.02, 1.06), vec3(1.02, 0.98, 0.84), taint), vec3(1.03, 1, 0.96), smoothstep(0, 0.5, l))));
+  return vec4(c.mul(smoothstep(1.05, 0.35, length(screenUV.sub(0.5))).mul(0.45).add(0.6)), 1);
+})();
+
+// HUD
+let sayTimer, flashTimer;
+const hud = {
+  say(text, sub, secs) { $('say').innerHTML = ''; $('say').append(Object.assign(document.createElement('b'), { textContent: text }), Object.assign(document.createElement('span'), { textContent: sub })); $('say').hidden = false; clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('say').hidden = true; }, secs * 1000); },
+  flash(text) { $('flash').textContent = text; $('flash').hidden = false; clearTimeout(flashTimer); flashTimer = setTimeout(() => { $('flash').hidden = true; }, 1400); },
+  over(score) { $('say').hidden = true; $('intro').hidden = false; $('introHead').textContent = `Game over: ${score}`; $('introSub').textContent = 'Press Space to fly again'; },
+  boss() {}, stage(name) { $('water').textContent = name; },
+};
+const game = createGame({ scene, fx, sim, land, water, sound, hud }), { G, P } = game;
+
+const keys = new Set(), has = (...k) => k.some((c) => keys.has(c)) ? 1 : 0;
+const input = () => [has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW'), keys.has('Space')];
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey) return;
+  if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute();
+  else if (/^(Arrow|Space|Key[WASD])/.test(e.code)) {
+    e.preventDefault(); sound.unlock();
+    if (G.attract) { if (e.code !== 'Space' || e.repeat) return; $('intro').hidden = true; game.reset(false); hud.say('Stage 1', 'Super blue', 2.5); }
+    keys.add(e.code);
+  }
+});
+addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+for (const [id, u] of [['glitter', water.u.glitter], ['foam', water.u.foam]]) { $(id).oninput = (e) => { u.value = +e.target.value; }; $(id).onchange = (e) => e.target.blur(); }
+
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const STEP = 1 / 60, R = (a) => (Math.random() * 2 - 1) * a;
+let last = performance.now(), acc = 0, fps = 60, shown = 0, slow = 0;
+function frame(now) {
+  if (now - last < 14) return;                                        // 60 fps is enough, and half the heat of 120
+  let dt = Math.min(0.1, (now - last) / 1000); last = now; if (Math.abs(dt - STEP) < 0.003) dt = STEP;
+  acc = Math.min(acc + dt, 2 * STEP);                                  // never let a slow frame queue up more work
+  slow = dt > 0.021 ? slow + dt : Math.max(0, slow - dt * 0.5);
+  if (slow > 1.5 && ratio > 0.8) { slow = 0; ratio *= 0.85; renderer.setPixelRatio(ratio); }   // struggling: drop resolution, not speed
+  fps += (1 / dt - fps) * 0.04;
+
+  while (acc >= STEP - 1e-6) { game.tick(STEP, input); sim.step(renderer, G.x, G.z - 4); acc -= STEP; }
+  G.x += (P.x * 0.42 - G.x) * Math.min(1, dt * 4);
+  fx.update(dt, camera.quaternion, (p) => { if (heightAt(p.x, p.z) < 0) sim.disturb(p.x, p.z, p.x, p.z, p.debris ? 0.4 : 0.26, p.debris ? -0.2 : -0.04, p.debris ? 0.4 : 0.1); });
+  game.place();
+
+  const sx = R(G.shake), sy = R(G.shake), z = G.z;
+  camera.position.set(G.x + sx, 41, z + 18 + sy); camera.lookAt(G.x + sx * 0.6, 0, z - 4);
+  sun.target.position.set(Math.round(G.x), 0, Math.round(z) - 4); sun.position.copy(sun.target.position).addScaledVector(sunDir, 70);
+  land.offset.value.set(0, Math.round(z / 0.4) * 0.4 - 4); land.update(z - 4);
+  water.u.offset.value.set(Math.round(G.x / 0.3) * 0.3, Math.round(z / 0.3) * 0.3 - 4);
+  sim.waves(renderer); pipeline.render();
+
+  if (now - shown > 120) {
+    shown = now; $('score').textContent = String(G.score).padStart(8, '0'); $('high').textContent = String(G.high).padStart(8, '0');
+    $('lives').textContent = G.attract ? '' : '▲'.repeat(Math.max(0, G.lives)); $('power').style.setProperty('--n', G.power); $('toxic').style.setProperty('--t', G.taint.toFixed(3));
+    const b = G.boss; $('boss').hidden = !b || !!b.dead; if (b) $('boss').style.setProperty('--hp', Math.max(0, b.hp / b.max)); $('fps').textContent = `${Math.round(fps)} fps`;
+  }
+}
+renderer.setAnimationLoop(frame);
+window.__game = { frame, fx, scene, sim, water, renderer, game, G, P, fps: () => fps, ratio: () => ratio };

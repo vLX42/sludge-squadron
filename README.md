@@ -1,0 +1,34 @@
+# Sludge Squadron
+
+A vertical shooter in the spirit of Battle Squadron, Hybris and 1942, flown over simulated water. The river starts super blue and gets more polluted the closer you get to the Sludge Mother. Kill her and it runs clean again.
+
+## Run
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5195 in a browser with WebGPU (current Chrome, Edge or Safari).
+
+## Play
+
+| Key | Does |
+| --- | --- |
+| Arrows or WASD | Steer |
+| Space | Start, shoot |
+| M | Mute |
+| H | Hide the bottom bar |
+
+- Shoot down a whole formation, or ground outposts, to get power capsules. Each one adds cannons and makes the ship bigger, up to five levels.
+- Any hit costs one cannon level. With no extra cannons left it costs a life.
+- Trees count as a hit too.
+- The boss: take out the six tentacle tips, then shoot the eye while it is open.
+
+## The water
+
+- `simulation.js`: two layers of moving waves, plus a 512 x 512 ripple simulation that follows the camera. Its channels hold height, speed, foam and oil, so wakes, splashes and slicks are all real.
+- `water.js`: bends the picture of the river bed, absorbs light with depth, then adds sky, sun glitter, foam and the rainbow film on the oil. `taint` (0 to 1) drives the pollution.
+- `river.js`: the river bed, islands and outpost spots, looping every 400 units.
+
+All models and sounds are made in code, there are no asset files.

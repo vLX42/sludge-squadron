@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Sludge Squadron</title>
+<style>
+  :root{--metal:linear-gradient(#fff 8%,#9fc4ff 42%,#3557c9 52%,#d8e6ff 92%);--fire:linear-gradient(#fff3b0 8%,#ffb02e 45%,#c8420c 56%,#ffd78a 95%)}
+  html,body{margin:0;height:100%;overflow:hidden;background:#08121c;color:#eef3ff;font:13px/1.4 ui-monospace,"SF Mono",Menlo,monospace}
+  canvas{display:block}
+  .chrome{background:var(--metal);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;filter:drop-shadow(0 2px 0 #060a18)}
+  .fire{background-image:var(--fire)}
+  #top{position:fixed;top:14px;left:0;right:0;display:flex;justify-content:center;gap:64px;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
+  #top b{display:block;font-size:15px;letter-spacing:.14em}#top span{font-size:25px;letter-spacing:.08em}
+  #left{position:fixed;left:20px;bottom:16px;display:grid;gap:8px;pointer-events:none}
+  #lives{font-size:20px;letter-spacing:.25em;color:#cfe0ff;text-shadow:0 2px 0 #060a18;min-height:28px}
+  #power{--n:1;width:150px;height:10px;background:linear-gradient(90deg,#35ffd0 calc(var(--n)*20%),#0a1a2ab0 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 26px,#0000 26px 30px);mask:repeating-linear-gradient(90deg,#000 0 26px,#0000 26px 30px)}
+  #toxic{--t:0;position:fixed;right:20px;bottom:18px;width:150px;pointer-events:none}
+  #toxic i{display:block;height:10px;margin-top:5px;background:linear-gradient(90deg,#2aa8ff,#4fd06a 45%,#c9b52a 75%,#b5440f);clip-path:inset(0 calc(100% - var(--t)*100%) 0 0)}
+  #toxic span{text-shadow:0 1px 3px #000}
+  #boss{--hp:1;position:fixed;top:76px;left:50%;transform:translateX(-50%);width:min(420px,60vw);height:9px;background:linear-gradient(90deg,#ff8a1e calc(var(--hp)*100%),#1a0f2490 0);box-shadow:0 0 0 2px #2a1a3acc}
+  .centre{position:fixed;left:0;right:0;text-align:center;pointer-events:none}
+  #intro{top:27%}#intro h1{margin:0 0 14px;font-size:clamp(38px,7vw,84px);line-height:1;letter-spacing:.02em}
+  #intro p{margin:4px 0;font-size:15px;text-shadow:0 1px 6px #000}#introHead{font-size:19px!important;font-weight:700}
+  #say{top:33%}#say b{display:block;font-size:46px;font-weight:800;color:#ffd27a;text-shadow:0 3px 0 #3a1204,0 0 26px #000a}#say span{font-size:18px;text-shadow:0 1px 6px #000}
+  #flash{top:62%;font-size:19px;font-weight:700;color:#8ffbe0;text-shadow:0 2px 4px #000}
+  #bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:18px;align-items:center;white-space:nowrap;padding:7px 14px;border-radius:6px;background:#0a1220b0}
+  #bar label{display:flex;gap:8px;align-items:center}#bar input{width:76px;accent-color:#6fa8ff}#bar input:focus-visible{outline:2px solid #6fa8ff;outline-offset:2px}
+  [hidden]{display:none!important}
+  @media(max-width:900px){#bar{display:none}#top{gap:28px}#top span{font-size:18px}}
+</style>
+</head>
+<body>
+<div id="top"><div><b class="chrome fire">1UP</b><span id="score" class="chrome">00000000</span></div><div><b class="chrome fire">HIGH</b><span id="high" class="chrome">00000000</span></div></div>
+<div id="boss" hidden role="img" aria-label="Boss health"></div>
+<div id="left"><div id="lives" aria-label="Lives"></div><span>Cannons</span><div id="power" role="img" aria-label="Cannon level"></div></div>
+<div id="toxic"><span>Pollution</span><i></i></div>
+<div id="intro" class="centre"><h1 class="chrome">Sludge Squadron</h1><p id="introHead">Press Space to fly</p><p id="introSub">Arrows or WASD to steer, Space to shoot. Stay off the trees.</p></div>
+<div id="say" class="centre" hidden></div><div id="flash" class="centre" hidden></div>
+<div id="fail" hidden style="padding:40px">This needs a browser with WebGPU, such as a current Chrome, Edge or Safari.</div>
+<div id="bar"><span id="water"></span><label>Glitter <input id="glitter" type="range" min="0" max="2" step=".05" value="1"></label><label>Foam <input id="foam" type="range" min="0" max="2" step=".05" value="1"></label><span id="fps"></span><span>M mute, H hide</span></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
