@@ -57,7 +57,7 @@ const keys = new Set(), has = (...k) => k.some((c) => keys.has(c)) ? 1 : 0;
 const input = () => [has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW'), keys.has('Space')];
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
-  if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute(); else if (e.code === 'KeyB') { if (!e.repeat) game.dropBomb(); }
+  if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute(); else if (e.code === 'KeyN') { sound.unlock(); hud.flash(sound.toggleMusic() ? 'Music on' : 'Music off'); } else if (e.code === 'KeyB') { if (!e.repeat) game.dropBomb(); }
   else if (/^(Arrow|Space|Key[WASD])/.test(e.code)) {
     e.preventDefault(); sound.unlock();
     if (G.attract) { if (e.code !== 'Space' || e.repeat) return; $('intro').hidden = true; game.reset(false); hud.say('Stage 1', 'Super blue', 2.5); }
@@ -65,6 +65,7 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+for (const on of ['pointerdown', 'keydown']) addEventListener(on, () => { $('hush').hidden = true; if (on === 'pointerdown') sound.unlock(); }); document.addEventListener('visibilitychange', () => sound.pause(document.hidden));
 for (const [id, u] of [['glitter', water.u.glitter], ['foam', water.u.foam]]) { $(id).oninput = (e) => { u.value = +e.target.value; }; $(id).onchange = (e) => e.target.blur(); }
 
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -92,6 +93,8 @@ function frame(now) {
   water.u.offset.value.set(Math.round(G.x / 0.3) * 0.3, Math.round(z / 0.3) * 0.3 - 4);
   sim.waves(renderer); pipeline.render();
 
+  sound.music(G.attract ? (G.lives > 0 ? 'title' : 'gameover') : !G.boss ? 'stage' : G.boss.gone ? 'victory' : 'boss');
+
   if (now - shown > 120) {
     shown = now; $('score').textContent = String(G.score).padStart(8, '0'); $('high').textContent = String(G.high).padStart(8, '0');
     $('lives').textContent = G.attract ? '' : '▲'.repeat(Math.max(0, G.lives)); $('bombs').textContent = G.attract ? '' : '●'.repeat(G.bombs); $('power').style.setProperty('--n', G.power); $('toxic').style.setProperty('--t', G.taint.toFixed(3));
@@ -99,4 +102,4 @@ function frame(now) {
   }
 }
 renderer.setAnimationLoop(frame);
-window.__game = { frame, fx, scene, sim, water, renderer, game, G, P, fps: () => fps, ratio: () => ratio };
+window.__game = { sound, frame, fx, scene, sim, water, renderer, game, G, P, fps: () => fps, ratio: () => ratio };

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --port 5195 --strictPort",
     "build": "vite build",
-    "preview": "vite preview --port 5195"
+    "preview": "vite preview --port 5195",
+    "music": "node music/build.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
