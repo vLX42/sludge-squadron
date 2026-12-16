@@ -83,9 +83,10 @@ export const barge = () => {
   const g = mesh([at(paint(hull, V), 0, 0.5, 0), at(plate(1.7, 1.2, 0.5, 0.2, V2), 0, 0.85, 1.75), ...[-0.5, 0.5].flatMap((x) => [0, 1].map((k) => at(cyl(0.4, 0.4, 0.75, 12, k ? 0xb9a53a : 0x9a7a2c), x, 0.95, 0.1 + k * 0.88 - 0.45)))], [at(box(1.1, 0.06, 0.14, ORANGE), 0, 1.13, 1.75)]);
   const h = head(); h.scale.setScalar(0.7); h.position.set(0, 0.6, -1.6); g.add(h); g.userData.head = h; return g;
 };
-/** Power capsule. */
-export const capsule = () => mesh([paint(new THREE.TorusGeometry(0.62, 0.11, 8, 24).rotateX(Math.PI / 2), W0), ...[0, 1, 2].map((i) => at(box(0.2, 0.2, 0.2, STEEL), Math.cos(i * 2.094) * 0.62, 0, Math.sin(i * 2.094) * 0.62))], [paint(new THREE.OctahedronGeometry(0.36), 0x2affc6)]);
-const W0 = 0xf2f5ff;
+const orb = (shell, core) => mesh([paint(new THREE.TorusGeometry(0.62, 0.11, 8, 24).rotateX(Math.PI / 2), shell), ...[0, 1, 2].map((i) => at(box(0.2, 0.2, 0.2, STEEL), Math.cos(i * 2.094) * 0.62, 0, Math.sin(i * 2.094) * 0.62))], [core]);
+/** Pick-ups: green crystal for cannons, red ball for a bomb. */
+export const capsule = () => orb(0xf2f5ff, paint(new THREE.OctahedronGeometry(0.36), 0x2affc6));
+export const bomb = () => orb(0xffb02e, ball(0.36, 0xff1e0e));
 
 export const padModel = ({ side, kind }) => {
   const w = PAD * 2, p = [at(plate(w + 0.9, w + 0.9, 3.4, 0.06, V), 0, PAD_Y - 1.7, 0), ...[-1, 1].flatMap((i) => [-1, 1].map((j) => at(plate(0.9, 0.9, 0.5, 0.25, V2), i * 2.35, PAD_Y + 0.15, j * 2.35)))];

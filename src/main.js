@@ -57,7 +57,7 @@ const keys = new Set(), has = (...k) => k.some((c) => keys.has(c)) ? 1 : 0;
 const input = () => [has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW'), keys.has('Space')];
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
-  if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute();
+  if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute(); else if (e.code === 'KeyB') { if (!e.repeat) game.dropBomb(); }
   else if (/^(Arrow|Space|Key[WASD])/.test(e.code)) {
     e.preventDefault(); sound.unlock();
     if (G.attract) { if (e.code !== 'Space' || e.repeat) return; $('intro').hidden = true; game.reset(false); hud.say('Stage 1', 'Super blue', 2.5); }
@@ -94,7 +94,7 @@ function frame(now) {
 
   if (now - shown > 120) {
     shown = now; $('score').textContent = String(G.score).padStart(8, '0'); $('high').textContent = String(G.high).padStart(8, '0');
-    $('lives').textContent = G.attract ? '' : '▲'.repeat(Math.max(0, G.lives)); $('power').style.setProperty('--n', G.power); $('toxic').style.setProperty('--t', G.taint.toFixed(3));
+    $('lives').textContent = G.attract ? '' : '▲'.repeat(Math.max(0, G.lives)); $('bombs').textContent = G.attract ? '' : '●'.repeat(G.bombs); $('power').style.setProperty('--n', G.power); $('toxic').style.setProperty('--t', G.taint.toFixed(3));
     const b = G.boss; $('boss').hidden = !b || !!b.dead; if (b) $('boss').style.setProperty('--hp', Math.max(0, b.hp / b.max)); $('fps').textContent = `${Math.round(fps)} fps`;
   }
 }

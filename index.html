@@ -14,6 +14,7 @@
   #top b{display:block;font-size:15px;letter-spacing:.14em}#top span{font-size:25px;letter-spacing:.08em}
   #left{position:fixed;left:20px;bottom:16px;display:grid;gap:8px;pointer-events:none}
   #lives{font-size:20px;letter-spacing:.25em;color:#cfe0ff;text-shadow:0 2px 0 #060a18;min-height:28px}
+  #bombs{font-size:20px;letter-spacing:.2em;line-height:1;color:#ff5a2e;text-shadow:0 2px 0 #060a18;min-height:20px}
   #power{--n:1;width:150px;height:10px;background:linear-gradient(90deg,#35ffd0 calc(var(--n)*20%),#0a1a2ab0 0);-webkit-mask:repeating-linear-gradient(90deg,#000 0 26px,#0000 26px 30px);mask:repeating-linear-gradient(90deg,#000 0 26px,#0000 26px 30px)}
   #toxic{--t:0;position:fixed;right:20px;bottom:18px;width:150px;pointer-events:none}
   #toxic i{display:block;height:10px;margin-top:5px;background:linear-gradient(90deg,#2aa8ff,#4fd06a 45%,#c9b52a 75%,#b5440f);clip-path:inset(0 calc(100% - var(--t)*100%) 0 0)}
@@ -33,12 +34,12 @@
 <body>
 <div id="top"><div><b class="chrome fire">1UP</b><span id="score" class="chrome">00000000</span></div><div><b class="chrome fire">HIGH</b><span id="high" class="chrome">00000000</span></div></div>
 <div id="boss" hidden role="img" aria-label="Boss health"></div>
-<div id="left"><div id="lives" aria-label="Lives"></div><span>Cannons</span><div id="power" role="img" aria-label="Cannon level"></div></div>
+<div id="left"><div id="lives" aria-label="Lives"></div><div id="bombs" aria-label="Bombs"></div><span>Cannons</span><div id="power" role="img" aria-label="Cannon level"></div></div>
 <div id="toxic"><span>Pollution</span><i></i></div>
-<div id="intro" class="centre"><h1 class="chrome">Sludge Squadron</h1><p id="introHead">Press Space to fly</p><p id="introSub">Arrows or WASD to steer, Space to shoot. Stay off the trees.</p></div>
+<div id="intro" class="centre"><h1 class="chrome">Sludge Squadron</h1><p id="introHead">Press Space to fly</p><p id="introSub">Arrows or WASD to steer, Space to shoot, B for a big bomb. Stay off the trees.</p></div>
 <div id="say" class="centre" hidden></div><div id="flash" class="centre" hidden></div>
 <div id="fail" hidden style="padding:40px">This needs a browser with WebGPU, such as a current Chrome, Edge or Safari.</div>
-<div id="bar"><span id="water"></span><label>Glitter <input id="glitter" type="range" min="0" max="2" step=".05" value="1"></label><label>Foam <input id="foam" type="range" min="0" max="2" step=".05" value="1"></label><span id="fps"></span><span>M mute, H hide</span></div>
+<div id="bar"><span id="water"></span><label>Glitter <input id="glitter" type="range" min="0" max="2" step=".05" value="1"></label><label>Foam <input id="foam" type="range" min="0" max="2" step=".05" value="1"></label><span id="fps"></span><span>B bomb, M mute, H hide</span></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

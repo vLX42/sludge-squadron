@@ -10,6 +10,7 @@ export function createSound() {
     shot: () => sweep('square', 1500, 320, 0.08, 0.018), spit: () => sweep('sawtooth', 420, 90, 0.18, 0.04),
     boom: (big) => noise(big ? 900 : 1500, big ? 1.1 : 0.45, big ? 0.45 : 0.2),
     power: () => [0, 1, 2, 3].forEach((i) => sweep('triangle', 440 * 1.26 ** i, 440 * 1.26 ** i, 0.16, 0.12, i * 0.06)),
+    bomb: () => { sweep('sine', 160, 28, 1.5, 0.5); noise(2600, 1.8, 0.6); },
     roar: () => { sweep('sawtooth', 70, 32, 1.8, 0.25); noise(420, 1.9, 0.4); },
   };
 }

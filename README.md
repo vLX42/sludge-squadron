@@ -17,10 +17,12 @@ Open http://localhost:5195 in a browser with WebGPU (current Chrome, Edge or Saf
 | --- | --- |
 | Arrows or WASD | Steer |
 | Space | Start, shoot |
+| B | Big bomb: clears the screen |
 | M | Mute |
 | H | Hide the bottom bar |
 
-- Shoot down a whole formation, or ground outposts, to get power capsules. Each one adds cannons and makes the ship bigger, up to five levels.
+- Shoot down a whole formation, or ground outposts, to get power capsules (formations only count when you shoot them, not when you bomb them). Each one adds cannons and makes the ship bigger, up to five levels.
+- You start with two bombs and can hold five. Red pick-ups from pumps and barges give one more, and so does beating a boss. A bomb hurts the boss but does not kill it outright.
 - Any hit costs one cannon level. With no extra cannons left it costs a life.
 - Trees count as a hit too.
 - The boss: take out the six tentacle tips, then shoot the eye while it is open.
