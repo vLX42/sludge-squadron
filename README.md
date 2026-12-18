@@ -1,3 +1,5 @@
+<p align="center"><img src="public/logo.webp" width="520" alt="Sludge Squadron"></p>
+
 # Sludge Squadron
 
 A vertical shooter in the spirit of Battle Squadron, Hybris and 1942, flown over simulated water. The river starts super blue and gets more polluted the closer you get to the Sludge Mother. Kill her and it runs clean again.

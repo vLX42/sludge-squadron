@@ -38,3 +38,7 @@ See [music/cc0/CREDITS.md](music/cc0/CREDITS.md).
 ## Fonts
 
 Russo One (Jovanny Lemonad) for titles and numbers, Chakra Petch (Cadson Demak) for text. Both under the SIL Open Font License 1.1, files from Fontsource in `public/fonts/`.
+
+## Logo
+
+The title logo was generated with Google Gemini and cut free from its background with `ffmpeg` and a small script.

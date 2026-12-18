@@ -28,7 +28,7 @@
   @keyframes pop{from{opacity:1;margin-top:0}60%{opacity:1}to{opacity:0;margin-top:-48px}}
   #boss{--hp:1;position:fixed;top:88px;left:50%;transform:translateX(-50%);width:min(420px,60vw);height:9px;background:linear-gradient(90deg,#ff8a1e calc(var(--hp)*100%),#1a0f2490 0);box-shadow:0 0 0 2px #2a1a3acc}
   .centre{position:fixed;left:0;right:0;text-align:center;pointer-events:none}
-  #intro{top:27%}#intro h1{margin:0 0 14px;font-size:clamp(38px,7vw,84px);line-height:1;letter-spacing:.02em}
+  #intro{top:9%}#intro h1{margin:0 0 6px;line-height:0}#intro h1 img{width:min(520px,64vw,62vh);height:auto;filter:drop-shadow(0 10px 18px #000a)}
   #intro p{margin:4px 0;font-size:16px;text-shadow:0 1px 6px #000}#hush{color:#8ffbe0}#introHead{font-size:22px!important;letter-spacing:.04em}
   #say{top:33%}#say b{display:block;font-size:46px;font-weight:800;color:#ffd27a;text-shadow:0 3px 0 #3a1204,0 0 26px #000a}#say span{display:block;font-size:19px;text-shadow:0 1px 6px #000}#say .medals{font-size:44px;letter-spacing:.2em;color:#ffd27a;margin:2px 0 8px}#say .medals u,#say .medals s{text-decoration:none}#say .medals s{color:#ffffff40}#say .sum{font-size:22px;font-weight:800;color:#8ffbe0;margin-top:6px}
   #flash{top:62%;font-size:21px;letter-spacing:.03em;color:#8ffbe0;text-shadow:0 2px 4px #000}
@@ -43,7 +43,7 @@
 <div id="boss" hidden role="img" aria-label="Boss health"></div>
 <div id="left"><div id="lives" aria-label="Lives"></div><div id="bombs" aria-label="Bombs"></div><span>Cannons</span><div id="power" role="img" aria-label="Cannon level"></div></div>
 <div id="toxic"><span>Pollution</span><i></i></div>
-<div id="intro" class="centre"><h1 class="chrome">Sludge Squadron</h1><p id="introHead">Press Space to fly</p><p id="introSub">Arrows or WASD to steer, Space to shoot, B for a big bomb. Stay off the trees.</p><p>Only the glowing core of your ship can be hit. Quick kills build the chain.</p><p id="hush">Click anywhere for music</p></div>
+<div id="intro" class="centre"><h1><img src="./logo.webp" width="1393" height="931" alt="Sludge Squadron"></h1><p id="introHead">Press Space to fly</p><p id="introSub">Arrows or WASD to steer, Space to shoot, B for a big bomb. Stay off the trees.</p><p>Only the glowing core of your ship can be hit. Quick kills build the chain.</p><p id="hush">Click anywhere for music</p></div>
 <div id="say" class="centre" hidden></div><div id="flash" class="centre" hidden></div>
 <div id="fail" hidden style="padding:40px">This needs a browser with WebGPU, such as a current Chrome, Edge or Safari.</div>
 <div id="bar"><span id="water"></span><label>Glitter <input id="glitter" type="range" min="0" max="2" step=".05" value="1"></label><label>Foam <input id="foam" type="range" min="0" max="2" step=".05" value="1"></label><span id="fps"></span><span>B bomb, N music, M mute, H hide</span></div>
