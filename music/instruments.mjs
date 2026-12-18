@@ -65,6 +65,32 @@ const stab = (steps) => { const n = 5600; return { data: crunch(drive(n, 2.6, (i
 const sub = () => { const L = 128, n = L * 6; return { data: crunch(make(n + L, (i) => { const p = TAU * i / L, e = Math.exp(-Math.min(i, n) / 260); return Math.tanh(1.7 * (Math.sin(p) + 0.3 * e * Math.sin(2 * p) + 0.5 * Math.exp(-i / 50) * Math.sin(p * 5))); })), loop: [n, L] }; };
 const siren = () => { const n = 9000; let p = 0; return { data: crunch(make(n, (i) => { const t = i / 8287, u = (t * 1.9) % 1; p += (430 + 620 * u * u) / 8287; return Math.tanh(2.2 * Math.sin(TAU * p)) * Math.min(1, i / 200, (n - i) / 900); })) }; };
 
+/**
+ * Hero lead: a pulse wave whose width breathes, a second one a hair sharp for width, and a quiet octave below for body.
+ * It is added up from harmonics that fit under half the sample rate, so it stays clean played high, where a drawn
+ * sawtooth of 32 steps turns gritty. The first tenth of a second is brighter, which gives each note a pick.
+ */
+const hero = () => {
+  const N = 8192, A = 1024, width = (i) => 0.29 + 0.16 * Math.sin(TAU * i / N);
+  const pulse = (cycles, i, w, bright) => { let v = 0; for (let h = 1; h <= 14; h++) v += Math.sin(Math.PI * h * w) / h * Math.cos(TAU * h * cycles * i / N) / (1 + (h / bright) ** 2); return v; };
+  return { data: crunch(make(A + N, (k) => { const i = k - A, bite = 13 + 30 * Math.exp(-k / 200); return Math.min(1, k / 24) * (pulse(256, i, width(i), bite) + 0.55 * pulse(257, i, 0.5, bite * 0.7) + 0.25 * Math.sin(TAU * 128 * i / N)); })), loop: [A, N] };
+};
+/** Lead guitar: stacked saws driven hard, made at four times the rate so the fuzz does not fold back, then cut like a speaker does. */
+const axe = () => {
+  const N = 8192, A = 1024, O = 4, out = []; let lp = 0, lp2 = 0, acc = 0;
+  for (let k = 0; k < (A + N) * O; k++) {
+    const i = k / O - A, x = sw(256 * i / N) + 0.5 * sw(512 * i / N + 0.25) + 0.45 * sw(257 * i / N + 0.6), pick = Math.exp(-k / O / 160);
+    lp += (Math.tanh((5 + 6 * pick) * x) - lp) * (0.32 + 0.3 * pick); lp2 += (lp - lp2) * 0.5; acc += lp2;
+    if (k % O === O - 1) { out.push(acc / O * Math.min(1, k / O / 16)); acc = 0; }
+  }
+  return { data: crunch(out), loop: [A, N] };
+};
+/** Synth brass: two saws a hair apart whose tone opens up as the note starts. */
+const brass = () => {
+  const N = 8192, A = 1024, saws = (cycles, i, bright) => { let v = 0; for (let h = 1; h <= 14; h++) v += Math.sin(TAU * h * cycles * i / N) / h / (1 + (h / bright) ** 2); return v; };
+  return { data: crunch(make(A + N, (k) => { const i = k - A, open = 11 - 8.5 * Math.exp(-k / 220); return Math.min(1, k / 40) * (saws(256, i, open) + 0.8 * saws(257, i + 9, open) + 0.3 * saws(128, i, 4)); })), loop: [A, N] };
+};
+
 // ---- drums, played on C-3 (16.6 kHz)
 const D = 16574, tail = (i, n) => Math.min(1, (n - i) / 200);
 const sweep = (n, hi, lo, fall, decay, click, gain = 1) => { let p = 0; return { data: crunch(make(n, (i) => { const t = i / D; p += (lo + (hi - lo) * Math.exp(-t / fall)) / D; return Math.tanh(gain * (Math.sin(TAU * p) * Math.exp(-t / decay) + click * rnd() * Math.exp(-t / 0.004))) * tail(i, n); }), 127) }; };
@@ -82,6 +108,9 @@ export const INSTRUMENTS = {
   chug: { name: 'palm mute', base: 36, vol: 56, ...chug() },
   growl: { name: 'growl bass', base: 36, vol: 36, ...growl() },
   blade: { name: 'blade lead', base: 60, vol: 34, ...blade() },
+  hero: { name: 'hero lead', base: 60, vol: 40, ...hero() },
+  axe: { name: 'lead guitar', base: 60, vol: 36, ...axe() },
+  brass: { name: 'synth brass', base: 60, vol: 42, ...brass() },
   bass: { name: 'fm bass', base: 36, vol: 58, ...fmBass() },
   dub: { name: 'cloud dub', base: 48, vol: 46, ...pluck(chip('cloud-dub', 64), 40, 0.45) },
   buzz: { name: 'cloud buzz lead', base: 60, vol: 40, ...fat(chip('cloud-buzz', 32)) },

@@ -3,20 +3,20 @@
 import { ModPlayer, parseMod } from './modplayer.js';
 
 const TRACKS = [
-  { id: 'title', name: 'Sludge Squadron', about: 'Title tune, metal', bpm: 124, secs: 70 },
-  { id: 'stage', name: 'River Raid', about: 'Metal', bpm: 152, secs: 88 },
-  { id: 'rave', name: 'Toxic Rave', about: 'Breakbeat and hoover', bpm: 146, secs: 66 },
-  { id: 'outfall', name: 'Outfall Riot', about: 'Guitar over breaks', bpm: 138, secs: 70 },
-  { id: 'barge', name: 'Bomb the Barge', about: 'Hip house', bpm: 118, secs: 81 },
-  { id: 'acid', name: 'Acid Drain', about: 'Two 303s arguing', bpm: 132, secs: 73 },
-  { id: 'boss', name: 'Sludge Mother', about: 'Monster fight, metal', bpm: 178, secs: 54 },
+  { id: 'title', name: 'Sludge Squadron', about: 'Title tune, metal', bpm: 124, secs: 108 },
+  { id: 'stage', name: 'River Raid', about: 'Metal with a guitar solo', bpm: 152, secs: 126 },
+  { id: 'rave', name: 'Toxic Rave', about: 'Breakbeat and hoover', bpm: 146, secs: 125 },
+  { id: 'outfall', name: 'Outfall Riot', about: 'Guitar over breaks', bpm: 138, secs: 111 },
+  { id: 'barge', name: 'Bomb the Barge', about: 'Hip house', bpm: 118, secs: 130 },
+  { id: 'acid', name: 'Acid Drain', about: 'Two 303s arguing, the long one', bpm: 132, secs: 160 },
+  { id: 'boss', name: 'Sludge Mother', about: 'Monster fight, metal', bpm: 178, secs: 102 },
   { id: 'victory', name: 'River Clean', about: 'Jingle: monster down', bpm: 160, secs: 6 },
   { id: 'gameover', name: 'Shot Down', about: 'Jingle: game over', bpm: 96, secs: 10 },
 ];
 const $ = (id) => document.getElementById(id), clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const list = $('jb-list'), bar = $('jb-seek'), canvas = $('jb-scope'), pen = canvas.getContext('2d');
 let ctx, gain, meter, wave, src = null, tune = null, at = 0, playing = false, startedAt = 0, parked = 0, again = false, turn = 0, dragging = false;
-const made = new Map();
+const made = new Map(); let recent = [];
 
 /** Play a whole tune into memory. Tunes that go round for ever are cut where they jump back, and that spot is remembered. */
 function render(id) {
@@ -59,6 +59,7 @@ async function play(i, from = 0) {
   await ctx.resume();
   let got; try { got = await render(TRACKS[i].id); } catch (e) { if (mine === turn) show('Could not load this tune'); console.error(e); return; }
   if (mine !== turn) return;
+  recent = [TRACKS[i].id, ...recent.filter((id) => id !== TRACKS[i].id)].slice(0, 2); for (const id of made.keys()) if (!recent.includes(id)) made.delete(id);
   tune = got; src = ctx.createBufferSource(); src.buffer = tune.buffer; looping(src); src.connect(gain);
   src.onended = () => { if (mine !== turn) return; playing = false; parked = 0; if (again) play(at); else if (at + 1 < TRACKS.length) play(at + 1); else show(); };
   from = Math.min(from, tune.buffer.duration - 0.05); src.start(0, from); startedAt = ctx.currentTime - from; playing = true; show(); requestAnimationFrame(frame);

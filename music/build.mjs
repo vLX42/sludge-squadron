@@ -1,5 +1,6 @@
 // Turns songs.mjs into real ProTracker files in public/music. Run: npm run music
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { INSTRUMENTS } from './instruments.mjs';
 import { SONGS } from './songs.mjs';
 
@@ -11,7 +12,7 @@ const chordOf = (s) => { const [, n, t] = s.match(/^([A-G][#b]?)(m|o)?$/); retur
 const DRUMS = { K: 'kick', k: ['kick', 24, 26], S: 'snare', N: 'snap', n: ['snap', 24, 17], P: 'clap', Q: 'kclap', H: 'hat', O: 'open', C: 'crash', T: ['tom', 27], t: ['tom', 22] };
 const ROWS = 64, TRACKS = 8, BASS = 0, DRUM = 1, ARP = 2, LEAD = 3, PAD = 4, ECHO = 5, VOICE = 6, HAT = 7, DELAY = 3, warnings = [];
 
-function compile(id, song) {
+export function compile(id, song) {
   const used = [], slot = (k) => { if (!used.includes(k)) used.push(k); return used.indexOf(k) + 1; };
   const period = (note, inst, where) => { const i = note - INSTRUMENTS[inst].base + 12; if (i < 0 || i > 35) throw new Error(`${where}: note ${note} is out of range for ${inst}`); return PERIODS[i]; };
   const near = (p, low) => { let n = p; while (n < low) n += 12; return n; };
@@ -80,6 +81,8 @@ function compile(id, song) {
   const secs = order.length * ROWS * 6 * 2.5 / song.bpm; console.log(`${id}.mod  ${(out.length / 1024).toFixed(0)} kB  ${made.length} patterns  ${used.length} instruments  ${secs.toFixed(0)} s`); return out;
 }
 
-const dir = new URL('../public/music/', import.meta.url); mkdirSync(dir, { recursive: true });
-for (const [id, song] of Object.entries(SONGS)) writeFileSync(new URL(`${id}.mod`, dir), compile(id, song));
-warnings.forEach((w) => console.log('check', w));
+if (process.argv[1] === fileURLToPath(import.meta.url)) {                    // run as a script; other scripts can import compile() to try things out
+  const dir = new URL('../public/music/', import.meta.url); mkdirSync(dir, { recursive: true });
+  for (const [id, song] of Object.entries(SONGS)) writeFileSync(new URL(`${id}.mod`, dir), compile(id, song));
+  warnings.forEach((w) => console.log('check', w));
+}
