@@ -38,7 +38,7 @@ export function createBoss(models) {
     return ring.mul(slit).mul(open.mul(0.8).add(0.2));
   })();
   eye.add(new THREE.Mesh(new THREE.SphereGeometry(1.45, 40, 28), iris));
-  const steel = new THREE.MeshStandardNodeMaterial({ color: 0x5b3f7d, roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide });
+  const steel = new THREE.MeshStandardNodeMaterial({ color: 0x4a5058, roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide });
   const lids = [-1, 1].map((s) => { const l = new THREE.Mesh(new THREE.SphereGeometry(1.62, 28, 18, s < 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI), steel); l.castShadow = true; eye.add(l); l.userData.s = s; return l; });
 
   const seg = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), armSkin.m, ARMS * SEG); seg.castShadow = true; seg.frustumCulled = false; root.add(seg);

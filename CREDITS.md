@@ -34,3 +34,7 @@ Changes: rewritten from WebGL to Three.js TSL, uses this game's wave fields, and
 ## Music samples
 
 See [music/cc0/CREDITS.md](music/cc0/CREDITS.md).
+
+## Fonts
+
+Russo One (Jovanny Lemonad) for titles and numbers, Chakra Petch (Cadson Demak) for text. Both under the SIL Open Font License 1.1, files from Fontsource in `public/fonts/`.

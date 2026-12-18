@@ -52,7 +52,7 @@ export function createWater({ sim, heightTex, noiseTex, sunDir, sunColor }) {
     const slope = a.add(b).add(c.mul(0.8)).mul(calm).add(rip.mul(1.15)).toVar();
     // Oil: ragged edged film that calms the small waves
     const ragged = texture(noiseTex, p.div(13).add(slope.mul(0.02))).x.mul(0.7).add(texture(noiseTex, p.div(5.3)).x.mul(0.3));
-    const oil = smoothstep(0.3, 0.62, S.w.mul(1.15).add(ragged.mul(0.45)).sub(0.1)).mul(smoothstep(0.015, 0.12, S.w)).toVar();
+    const oil = smoothstep(0.24, 0.8, S.w.mul(1.15).add(ragged.mul(0.45)).sub(0.1)).mul(smoothstep(0.015, 0.12, S.w)).toVar();
     slope.assign(mix(slope, a.mul(0.5).add(rip), oil.mul(0.85)));
     const n = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar();
     const v = normalize(cameraPosition.sub(positionWorld)).toVar();
@@ -75,11 +75,11 @@ export function createWater({ sim, heightTex, noiseTex, sunDir, sunColor }) {
     const milky = smoothstep(0.02, 1, foamRaw).mul(0.6).mul(smoothstep(0, 0.6, path));        // bubbles below
     const col = mix(behind.mul(trans).add(body), u.air.mul(0.55), milky).toVar();
 
-    // Oil hides the bottom and shows thin film colours
+    // Oil darkens the water it lies on and shows faint thin film colours; the water still reads through it
     const film = S.w.mul(1.6).add(texture(noiseTex, p.div(19)).x.mul(2.6)).add(a.x.mul(1.2)).add(rip.x.mul(1.5)).add(time.mul(0.03));
     const rainbow = cos(vec3(0, 2.1, 4.2).add(film.mul(6.28))).mul(0.5).add(0.5);
     const sheen = smoothstep(0.15, 0.5, oil).mul(smoothstep(1.3, 0.35, S.w));
-    col.assign(mix(col, vec3(0.012, 0.009, 0.014).add(rainbow.mul(vec3(0.16, 0.1, 0.2)).mul(sheen)), oil.mul(0.95)));
+    col.assign(mix(col, col.mul(0.42).add(vec3(0.008, 0.007, 0.009)).add(rainbow.mul(vec3(0.075, 0.07, 0.085)).mul(sheen)), oil.mul(0.62)));
 
     // Sky reflection
     const fres = float(0.02).add(pow(saturate(dot(n, v)).oneMinus(), 5).mul(0.98));
