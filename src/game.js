@@ -36,10 +36,9 @@ const SHIP_SCALE = [0.56, 0.62, 0.7, 0.78, 0.86];
 export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   const tracer = (hex, k, geo, n) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicNodeMaterial(), n); m.material.colorNode = color(hex).mul(k); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
   const shotMesh = tracer(0x7fd0ff, 5, new THREE.CapsuleGeometry(0.1, 0.95, 3, 8).rotateX(Math.PI / 2), 300);
-  // Enemy shots must never be missed: pink with a white core and a dark rim, pulsing, drawn over everything else
+  // Enemy shots must never be missed: pink with a white core and a dark rim, steady, drawn over everything else
   const flakMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 16, 10), new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false }), 260);
   flakMesh.material.colorNode = Fn(() => { const f = normalView.z; return mix(vec3(0.16, 0, 0.09), mix(vec3(7, 0.35, 3.2), vec3(9, 7, 9), smoothstep(0.78, 0.95, f)), smoothstep(0.42, 0.56, f)); })();
-  flakMesh.material.positionNode = positionLocal.mul(sin(time.mul(16)).mul(0.08).add(1));
   flakMesh.frustumCulled = false; flakMesh.count = 0; flakMesh.renderOrder = 8; scene.add(flakMesh);
   // The only part of the ship that can be hit
   const core = new THREE.Mesh(new THREE.SphereGeometry(CORE, 14, 10), new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false }));
