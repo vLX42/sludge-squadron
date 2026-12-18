@@ -10,6 +10,7 @@ import { createParticles } from './particles.js';
 import { createSound } from './sound.js';
 import { createGame, SCROLL } from './game.js';
 import { loadModels } from './models.js';
+import { level, asked } from './level.js';
 
 const $ = (id) => document.getElementById(id);
 if (!navigator.gpu) { $('fail').hidden = false; throw new Error('WebGPU not available'); }
@@ -64,14 +65,28 @@ const pops = Array.from({ length: 14 }, () => { const e = document.createElement
 await loadModels();
 const game = createGame({ scene, fx, sim, land, water, sound, hud }), { G, P } = game;
 
+// A level from the editor: ?level=name plays it, auto skips the title, start=0..1 begins part of the way in,
+// boss goes straight to the end monster and brings it back when it dies, god counts hits instead of taking lives.
+const ask = new URLSearchParams(location.search), framed = parent !== window, title = asked ? level.name : 'Stage 1';
+const begin = () => { $('intro').hidden = true; game.reset(false); if (ask.has('boss')) { game.skip(0.999); game.setPower(4); } else if (+ask.get('start') > 0) { game.skip(Math.min(0.98, +ask.get('start'))); game.setPower(3); } hud.say(title, level.waters[0], 2.5); };
+G.god = ask.has('god'); G.again = ask.has('boss');
+if (asked) $('introSub').textContent = `Level: ${level.name}. ${$('introSub').textContent}`;
+if (ask.has('auto')) begin();
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'sludge-boss') game.setBoss(e.data.boss, e.data.again); else if (e.data.type === 'sludge-god') G.god = !!e.data.on;
+});
+
 const keys = new Set(), has = (...k) => k.some((c) => keys.has(c)) ? 1 : 0;
 const input = () => [has('ArrowRight', 'KeyD') - has('ArrowLeft', 'KeyA'), has('ArrowDown', 'KeyS') - has('ArrowUp', 'KeyW'), keys.has('Space')];
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
+  if (framed && e.code === 'Escape') parent.postMessage({ type: 'sludge-close' }, location.origin);
+  if (!framed && G.attract && e.code === 'KeyL') location.href = './editor.html';
   if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute(); else if (e.code === 'KeyN') { sound.unlock(); hud.flash(sound.toggleMusic() ? 'Music on' : 'Music off'); } else if (e.code === 'KeyB') { if (!e.repeat) game.dropBomb(); }
   else if (/^(Arrow|Space|Key[WASD])/.test(e.code)) {
     e.preventDefault(); sound.unlock();
-    if (G.attract) { if (e.code !== 'Space' || e.repeat) return; $('intro').hidden = true; game.reset(false); hud.say('Stage 1', 'Super blue', 2.5); }
+    if (G.attract) { if (e.code !== 'Space' || e.repeat) return; begin(); }
     keys.add(e.code);
   }
 });

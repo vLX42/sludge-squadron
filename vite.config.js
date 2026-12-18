@@ -1,1 +1,1 @@
-export default { base: './', build: { target: 'esnext', chunkSizeWarningLimit: 2000 } };
+export default { base: './', build: { target: 'esnext', chunkSizeWarningLimit: 2000, rollupOptions: { input: { main: 'index.html', editor: 'editor.html' } } } };
