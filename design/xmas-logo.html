@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- Makes the Christmas logo from the normal one: snow settles on every edge that faces up, a Santa hat hangs on the S
+     and a few flakes drift past. Open it with the dev server running (npm run dev, then /design/xmas-logo.html),
+     save the canvas as a PNG with a clear background and turn it into public/logo-xmas.webp (see the README). -->
+<meta charset="utf-8"><title>Christmas logo</title>
+<style>html,body{margin:0;background:transparent}canvas{display:block;width:1393px;height:931px}</style>
+<canvas id="c" width="1393" height="931"></canvas>
+<script type="module">
+const W = 1393, H = 931, K = 0.92, OX = Math.round((W - W * K) / 2), OY = H - Math.round(H * K);   // the logo, a little smaller, leaves room for the hat
+const c = document.getElementById('c'), g = c.getContext('2d'), layer = () => { const e = document.createElement('canvas'); e.width = W; e.height = H; return e; };
+const img = new Image(); img.src = '/logo.webp'; await img.decode();
+g.drawImage(img, OX, OY, W * K, H * K);
+const src = g.getImageData(0, 0, W, H).data, solid = (x, y) => x >= 0 && x < W && y >= 0 && y < H && src[(y * W + x) * 4 + 3] > 150;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const wave = (x) => 0.5 + 0.28 * Math.sin(x * 0.031 + 1.3) + 0.14 * Math.sin(x * 0.083 + 4.1) + 0.08 * Math.sin(x * 0.19);
+
+// Snow: wherever solid logo has open sky above it, and is thick enough to be a letter and not a strand of slime
+const mask = layer(), m = mask.getContext('2d'); m.fillStyle = '#fff';
+const slime = (x, y) => { const i = (y * W + x) * 4; return src[i + 1] > src[i] * 1.12 && src[i + 1] > src[i + 2] * 1.3; };   // snow does not settle on the green
+const plane = (x, y) => x > OX + 585 * K && x < OX + 805 * K && y > OY + 195 * K && y < OY + 480 * K;
+for (let x = 0; x < W; x += 2) for (let y = 1; y < H - 20; y++) {
+  if (!solid(x, y) || solid(x, y - 1) || plane(x, y) || slime(x, y + 3) || slime(x, y + 9)) continue;
+  let deep = 0; while (deep < 22 && solid(x, y + deep)) deep++; if (deep < 22) continue;
+  let wide = 0; for (let d = -9; d <= 9; d += 3) if (solid(x + d, y + 8)) wide++; if (wide < 6) continue;
+  let sky = 0; while (sky < 70 && !solid(x, y - 1 - sky)) sky++;
+  const t = (5 + 15 * wave(x + y * 0.7)) * Math.min(1, sky / 45) * (y > OY + 690 * K ? 0.75 : 1); if (t < 3.5) continue;
+  m.beginPath(); m.arc(x, y - t * 0.32, t * 0.72, 0, 7); m.fill();
+}
+// round it off: blur, then cut hard, so the heaps flow into one another
+const soft = layer(), s = soft.getContext('2d'); s.filter = 'blur(2.2px)'; s.drawImage(mask, 0, 0); s.filter = 'none';
+const sd = s.getImageData(0, 0, W, H), a = sd.data;
+for (let x = 0; x < W; x++) {
+  let top = -1;
+  for (let y = 0; y <= H; y++) {
+    const on = y < H && a[(y * W + x) * 4 + 3] > 120;
+    if (on && top < 0) top = y;
+    if (!on && top >= 0) {                                              // one heap in this column: white on top, blue shade below
+      for (let k = top; k < y; k++) { const r = (k - top) / Math.max(6, y - top), q = Math.min(1, Math.max(0, (r - 0.4) / 0.6)) ** 1.4, i = (k * W + x) * 4; a[i] = 255 - 62 * q; a[i + 1] = 255 - 38 * q; a[i + 2] = 255 - 10 * q; a[i + 3] = 255; }
+      top = -1;
+    }
+    if (!on && y < H) a[(y * W + x) * 4 + 3] = 0;
+  }
+}
+s.putImageData(sd, 0, 0);
+const snow = layer(), n = snow.getContext('2d'); n.filter = 'blur(0.7px)'; n.drawImage(soft, 0, 0); n.filter = 'none';
+// its shadow on the metal below, kept inside the logo
+const shade = layer(), h = shade.getContext('2d'); h.filter = 'blur(3px)'; h.drawImage(soft, 0, 5); h.filter = 'none'; h.globalCompositeOperation = 'source-in'; h.fillStyle = '#0a1420'; h.fillRect(0, 0, W, H);
+g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.5; g.drawImage(shade, 0, 0); g.restore();
+g.drawImage(snow, 0, 0);
+
+// The hat, on the top of the S. Drawn around the middle of its brim, then tilted with the letter.
+const topOf = (x) => { for (let y = 0; y < H; y++) if (solid(x, y)) return y; return H; };
+const hx = OX + 150 * K, x1 = hx - 55, x2 = hx + 55, tilt = Math.atan2(topOf(x2) - topOf(x1), x2 - x1) - 0.2, hy = (topOf(x1) + topOf(x2)) / 2 + 12;
+g.save(); g.translate(hx, hy); g.rotate(tilt); g.scale(0.74, 0.74); g.lineJoin = 'round';
+const body = new Path2D('M -100 -6 C -94 -112 -34 -196 38 -198 C 100 -200 152 -166 170 -108 C 140 -146 108 -140 94 -104 C 100 -70 102 -38 100 -6 Z');
+const red = g.createLinearGradient(-100, -40, 110, -150); red.addColorStop(0, '#7d0c18'); red.addColorStop(0.35, '#c81a28'); red.addColorStop(0.62, '#e8323c'); red.addColorStop(1, '#9c1220');
+g.fillStyle = red; g.fill(body); g.save(); g.clip(body);
+g.fillStyle = 'rgba(60,0,10,.45)'; g.beginPath(); g.ellipse(112, -92, 30, 54, 0.5, 0, 7); g.fill();                    // the fold where the tip tips over
+g.fillStyle = 'rgba(255,170,160,.35)'; g.beginPath(); g.ellipse(-6, -150, 20, 62, 0.62, 0, 7); g.fill();               // light along the back
+g.fillStyle = 'rgba(40,0,8,.4)'; g.fillRect(-110, -34, 230, 34); g.restore();
+g.strokeStyle = '#3a060c'; g.lineWidth = 5; g.stroke(body);
+const fluff = (pts, r) => {                                                                                             // fur: a row of soft balls with one dark outline round the lot
+  const f = layer(), q = f.getContext('2d'); q.setTransform(g.getTransform());
+  q.fillStyle = '#2b3a4c'; for (const [x, y, k = 1] of pts) { q.beginPath(); q.arc(x, y, r * k + 3.5, 0, 7); q.fill(); }
+  for (const [x, y, k = 1] of pts) { const w = q.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r * k); w.addColorStop(0, '#ffffff'); w.addColorStop(0.6, '#f1f6fb'); w.addColorStop(1, '#bfd2e6'); q.fillStyle = w; q.beginPath(); q.arc(x, y, r * k, 0, 7); q.fill(); }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(f, 0, 0); g.restore();
+};
+fluff(Array.from({ length: 13 }, (_, i) => [-112 + i * 18.6, -2 + 5 * Math.sin(i * 1.9), 0.9 + 0.22 * Math.sin(i * 2.7 + 1)]), 25);
+fluff([[176, -98], [190, -84, 0.8], [164, -80, 0.85], [182, -108, 0.75], [170, -96, 0.9]], 24);
+g.restore();
+
+// A few flakes in the air, bigger and fainter towards the edges
+for (let i = 0; i < 90; i++) {
+  const x = rnd() * W, y = rnd() * H, r = 1.2 + rnd() * rnd() * 5, f = g.createRadialGradient(x, y, 0, x, y, r);
+  f.addColorStop(0, `rgba(255,255,255,${0.55 + rnd() * 0.4})`); f.addColorStop(0.55, 'rgba(240,248,255,.6)'); f.addColorStop(1, 'rgba(240,248,255,0)');
+  g.fillStyle = f; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+document.title = 'ready';
+</script>

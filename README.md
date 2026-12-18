@@ -60,6 +60,10 @@ Press L on the title screen, or open http://localhost:5195/editor.html.
 
 `site/` is the homepage. `npm run site` builds the game into `out/play` and lays the homepage over it; `.github/workflows/build.yml` does the same on every push to `main` and publishes it with GitHub Pages. The screenshots in `site/img` and the clip are taken from the running game. `site/jukebox.js` is the music player on the homepage: it plays the `.mod` files with the game's own `src/modplayer.js`, which the site build copies next to it.
 
+## Christmas
+
+From 1 December to 6 January the logo wears a Santa hat and snow, in the game, the editor and on the homepage. `?xmas` shows it any day and `?xmas=0` hides it. `design/xmas-logo.html` makes `public/logo-xmas.webp` from the normal logo: it finds every edge that faces up and lets snow settle there. Open it with the dev server running, save the canvas as a PNG and run `cwebp -q 88 -alpha_q 95` on it.
+
 ## Slower machines
 
 The game watches how long one frame's work takes, up to the moment the graphics card is done with it, and steps the effects down when that no longer fits in a 60th of a second: High (full resolution, 2048 shadows, bloom), Medium (fewer pixels, 1024 shadows), Low (fewer pixels still, no shadows, no bloom). A phone starts on Medium and a software renderer on Low. Q picks a level by hand and remembers it; `?quality=low` sets it for one visit. The level shows next to the frame rate.
