@@ -40,10 +40,10 @@ Open http://localhost:5195 in a browser with WebGPU (current Chrome, Edge or Saf
 Press L on the title screen, or open http://localhost:5195/editor.html.
 
 - **River**: drag near a bank and it follows the pointer (Shift smooths), drag out islands, lay bridges, place cannons, pumps and the six kinds of waves. The map is drawn with the game's own terrain code, so what you see is what you fly. Roughness 0% makes the shore exactly the line you drew.
-- **End monster**: pick one of four, then change its body, hits, arms, spikes, size, colours, fire and smoke. Attacks are built from seven kinds (arm shots, eye ring, sprinkler, wiper, wall with a gap, spokes, shotgun), each with one way through that can be learned. They can run together or in turns, and change when her health drops below a mark. The real fight runs beside the sliders and changes as you move them.
+- **End monster**: pick one of five (four slime monsters and the Dredger Crab, a machine on eight legs that throws small crabs after you), then change its body, hits, arms, spikes, size, colours, fire and smoke. Attacks are built from eight kinds (arm shots, eye ring, sprinkler, wiper, wall with a gap, spokes, shotgun, crab drones), each with one way through that can be learned. They can run together or in turns, and change when her health drops below a mark. The real fight runs beside the sliders and changes as you move them.
 - **Test flight** flies the level from the start, **Fly from here** from where the map is. Levels are saved in the browser and can be downloaded as a small JSON file. `?level=name` plays a saved one in the full game.
 
-`src/level.js` is the level format, the built-in level and the four monsters. `src/terrain.js` turns a level into ground, for the game and the editor alike.
+`src/level.js` is the level format, the built-in level and the monsters. `src/crab.js` is the robot crab. `src/terrain.js` turns a level into ground, for the game and the editor alike.
 
 ## The water
 

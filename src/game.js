@@ -16,7 +16,7 @@ const FOES = {                       // hp, points, hit half-width, hit half-len
   beetle: { hp: 2, pts: 150, w: 1.2, l: 1.2, rate: 2.6, row: 2, v: 9.5 }, rib: { hp: 1, pts: 80, w: 1.05, l: 0.9, rate: 0 },
   turret: { hp: 9, pts: 600, w: 1.6, l: 1.6, rate: 2.3, row: 3, v: 10 }, pump: { hp: 14, pts: 900, w: 1.7, l: 1.7, rate: 0 },
   raft: { hp: 8, pts: 500, w: 1.6, l: 1.6, rate: 2.2, ring: 8, v: 6 }, barge: { hp: 14, pts: 800, w: 1.3, l: 2.9, rate: 2.5, row: 2, fan: [-0.3, 0, 0.3], v: 8.5 },
-  mine: { hp: 2, pts: 100, w: 0.9, l: 0.9, rate: 0 },
+  mine: { hp: 2, pts: 100, w: 0.9, l: 0.9, rate: 0 }, crablet: { hp: 3, pts: 120, w: 1.1, l: 1.1, rate: 0 },
 };
 // The stage is the same every time, so a run can be learned: the level says what comes, and where. A wave is sent off when its place
 // on the map is this far ahead of the camera, just off the top of the screen.
@@ -52,8 +52,8 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   const P = { x: 0, dz: 5, px: 0, pz: 5, size: SHIP_SCALE[0], bank: 0 };
   let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);   // what the stage decides by chance is the same every run
 
-  const pool = {}, take = (k) => { const m = pool[k]?.pop() || models[k](); scene.add(m); return m; }, give = (k, m) => { scene.remove(m); (pool[k] ||= []).push(m); };
-  const spawn = (kind, o) => { const f = { kind, d: FOES[kind], m: take(kind), t: 0, hp: FOES[kind].hp + (G.level - 1) * 2 * (FOES[kind].hp > 2), r: rnd(), fire: 0.7 + rnd() * 1.1, vol: 0, pop: 0, y: 1, ...o }; G.stat.total++; if (f.group) G.groups.set(f.group, (G.groups.get(f.group) || 0) + 1); G.foes.push(f); return f; };
+  const pool = {}, makers = { ...models, crablet: () => boss.drone() }, take = (k) => { const m = pool[k]?.pop() || makers[k](); scene.add(m); return m; }, give = (k, m) => { scene.remove(m); (pool[k] ||= []).push(m); };
+  const spawn = (kind, o) => { const f = { kind, d: FOES[kind], m: take(kind), t: 0, hp: FOES[kind].hp + (G.level - 1) * 2 * (FOES[kind].hp > 2), r: rnd(), fire: 0.7 + rnd() * 1.1, vol: 0, pop: 0, y: 1, ...o }; if (!f.extra) G.stat.total++; if (f.group) G.groups.set(f.group, (G.groups.get(f.group) || 0) + 1); G.foes.push(f); return f; };
   const remove = (f) => { give(f.kind, f.m); G.foes.splice(G.foes.indexOf(f), 1); };
   const say = (text, sub = '', secs = 3) => hud.say(text, sub, secs);
 
@@ -125,8 +125,8 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   }
 
   function kill(f, bombed) {
-    const land_ = f.kind === 'turret' || f.kind === 'pump', air = f.kind === 'beetle' || f.kind === 'rib';
-    explode(f.x, air ? FLY : f.y + 0.6, f.z, air ? 0 : 1, !land_); score(f.d.pts, f.x, air ? FLY : f.y + 1, f.z, bombed); G.stat.killed++;
+    const land_ = f.kind === 'turret' || f.kind === 'pump', air = f.kind === 'beetle' || f.kind === 'rib' || !!f.chase;
+    explode(f.x, air ? FLY : f.y + 0.6, f.z, air ? 0 : 1, !land_); score(f.d.pts, f.x, air ? FLY : f.y + 1, f.z, bombed); if (!f.extra) G.stat.killed++;
     if (land_) { const m = take('wreck'); m.position.copy(f.m.position); G.drops.push({ kind: 'wreck', m, x: f.x, z: f.z, t: 0 }); }
     if (f.kind === 'mine') for (let i = 0; i < 6; i++) fireAt(f.x, 1, f.z, i * 1.047, 7);
     if (f.kind === 'barge') sim.disturb(f.x, f.z, f.x, f.z, 2.4, 0, 0, 0.9);
@@ -179,6 +179,8 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
     sweep(b, st, a, v) { const q = Math.sin(st.n * a.every * 1.3) * 1.05; for (let i = 0; i < a.n; i++) fireAt(b.x, 4, b.wz + boss.eyeZ, q + (i - (a.n - 1) / 2) * 0.55, v); return a.every; },
     wall(b, st, a, v) { const z = b.wz + boss.B.z + 1; for (let x = -21; x <= 21; x += 1.75) { let gap = false; for (let g = 0; g < a.n; g++) if (Math.abs(x - GAPS[(st.n + g * 3) % 6]) < 2.7) gap = true; if (!gap) fireAt(x, 2, z, 0, v); } return a.every; },
     spokes(b, st, a, v) { if (st.n % 22 < 15) { const turn = (Math.floor(st.n / 22) % 2) / 2; for (let i = 0; i < a.n; i++) { const q = ((i + turn) / a.n) * TAU; if (Math.cos(q) > -0.35) fireAt(b.x, 4, b.wz + boss.eyeZ, q, v); } } return a.every; },
+    // Small crabs thrown out of her back. They come after the ship, turn slowly and give up after a while.
+    crabs(b, st, a, v) { if (G.foes.filter((f) => f.chase).length + a.n > 9) return 0.6; boss.launch(); for (let i = 0; i < a.n; i++) { const q = (i - (a.n - 1) / 2) * 1.1 + R(0.2); spawn('crablet', { x: b.x + boss.hatch.x, z: b.wz + boss.hatch.z, y: boss.root.position.y + boss.hatch.y, vx: Math.sin(q) * 6, vz: 2 + Math.cos(q) * 3, vy: 11, h: q, chase: v, life: 9, extra: true }); } return a.every; },
     shotgun(b, st, a, v) { const z = b.wz + boss.eyeZ, q = aim(b.x, z); for (let i = 0; i < a.n; i++) fireAt(b.x, 4, z, q + (a.n > 1 ? (i / (a.n - 1) - 0.5) * 0.75 : 0), v * (0.78 + (0.44 * ((i * 7) % a.n)) / a.n)); return a.every; },
   };
   function bossTick(dt) {
@@ -235,7 +237,7 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   }
   function hurtBoss(n) {
     const b = G.boss; boss.skin.hurt.value = 0.22; b.hp -= n; G.chainT = CHAIN_TIME;
-    if (b.hp <= 0) { b.dead = 0.01; points(20000); hud.pop(b.x, 4, b.wz, 20000, true); G.flak.length = 0; sound.roar(); }
+    if (b.hp <= 0) { b.dead = 0.01; for (const f of [...G.foes]) if (f.chase) { explode(f.x, f.y, f.z, 0, false); remove(f); } points(20000); hud.pop(b.x, 4, b.wz, 20000, true); G.flak.length = 0; sound.roar(); }
   }
   /** Stage report, in the spirit of Sky Force: how much was destroyed, and three medals to play for. */
   function tally() {
@@ -302,7 +304,15 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
 
     for (const f of [...G.foes]) {
       f.t += dt; const ox = f.x, oz = f.z, m = f.m, flying = !!f.path;
-      if (flying) { f.z += (f.v - G.speed) * dt; f.x = f.path(f.t); m.position.set(f.x, FLY, f.z); m.rotation.set(0, Math.PI, clamp((f.x - ox) / dt * 0.05, -0.8, 0.8)); if (Math.hypot(f.x - P.x, f.z - pz) < f.d.w * 0.7 + CORE) { hit(); if (!G.attract) { f.hp = 0; kill(f); continue; } } }
+      if (f.chase) {
+        // Thrown up and out, then after the ship: it can only turn so fast, which is the way past it
+        if (f.t < 0.75) { f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt; f.vy -= 16 * dt; }
+        else { const want = Math.atan2(P.x - f.x, pz - f.z), d = Math.atan2(Math.sin(want - f.h), Math.cos(want - f.h)); f.h += clamp(d, -1.5 * dt, 1.5 * dt); f.x += Math.sin(f.h) * f.chase * dt; f.z += Math.cos(f.h) * f.chase * dt; f.y += (FLY - f.y) * Math.min(1, dt * 4); }
+        m.position.set(f.x, f.y, f.z); m.rotation.set(Math.sin(f.t * 11) * 0.12, f.h, Math.sin(f.t * 9) * 0.2);
+        if (f.t > f.life || Math.abs(f.x) > 30) { explode(f.x, f.y, f.z, 0, false); remove(f); continue; }
+        if (f.t > 0.75 && Math.hypot(f.x - P.x, f.z - pz) < 0.75 + CORE) { hit(); if (!G.attract) { f.hp = 0; kill(f); continue; } }
+      }
+      else if (flying) { f.z += (f.v - G.speed) * dt; f.x = f.path(f.t); m.position.set(f.x, FLY, f.z); m.rotation.set(0, Math.PI, clamp((f.x - ox) / dt * 0.05, -0.8, 0.8)); if (Math.hypot(f.x - P.x, f.z - pz) < f.d.w * 0.7 + CORE) { hit(); if (!G.attract) { f.hp = 0; kill(f); continue; } } }
       else if (f.still) { m.position.set(f.x, f.y, f.z); if (f.kind === 'pump' && heightAt(f.x - f.side * 7, f.z) < 0) sim.disturb(f.x - f.side * 6.6, f.z - 1.1, f.x - f.side * 7.4, f.z + 1.1, 0.8, 0.012, 0.005, 0.045); }
       else if (f.kind === 'barge') {
         f.z += 2.6 * dt; f.x = riverCenter(f.z) + f.off; const a = Math.atan2(f.x - ox, f.z - oz) + Math.PI, sx = -Math.sin(a), cz = -Math.cos(a); m.rotation.set(Math.sin(f.t * 2) * 0.02, a, Math.sin(f.t * 1.6) * 0.04); m.position.set(f.x, -0.1 + Math.sin(f.t * 2.2) * 0.05, f.z);

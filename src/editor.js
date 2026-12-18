@@ -57,6 +57,21 @@ function glyph(c, kind, x, y, r) {
 function drawBoss(c, b, x, y, k) {
   const rig = RIGS[b.type] || RIGS.mother, B = rig.body.map((v) => v * b.size), col = b.colors;
   c.save(); c.translate(x, y); c.lineCap = c.lineJoin = 'round';
+  if (rig.crab) {
+    // A machine: eight legs, two claws, a hatch on the back
+    const u = k * b.size, path = (pts, w, colr) => { c.beginPath(); pts.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](px * u, py * u)); c.strokeStyle = colr; c.lineWidth = w * u; c.stroke(); };
+    for (const s of [-1, 1]) {
+      [[-2.3, -0.6], [-0.85, -0.22], [0.6, 0.16], [1.95, 0.52]].forEach(([z, a]) => { const hx = s * (5.9 - Math.abs(z - 0.2) * 0.42), kx = hx + s * Math.cos(a) * 2.3, kz = z + Math.sin(a) * 2.3; path([[hx, z], [kx, kz]], 0.75, INK); path([[hx, z], [kx, kz]], 0.5, col.armour); path([[kx, kz], [kx + s * Math.cos(a) * 1.9, kz + Math.sin(a) * 1.9]], 0.4, col.skin); });
+      if (b.arms > (s < 0 ? 0 : 1)) { const el = [s * 6.8, 5], hand = [s * 4.4, 7.2]; path([[s * 4.9, 2.5], el], 1.1, INK); path([[s * 4.9, 2.5], el], 0.8, col.armour); path([el, hand], 2.2, INK); path([el, hand], 1.8, col.skin); path([hand, [s * 3.9, 9.4]], 0.7, col.skin); path([hand, [s * 2.6, 8.6]], 0.6, col.skin); c.beginPath(); c.arc(s * 3.6 * u, 8 * u, 0.5 * u, 0, 7); c.fillStyle = col.rim; c.fill(); }
+    }
+    c.beginPath(); c.ellipse(0, 0, 6.7 * u, 4.4 * u, 0, 0, 7); c.fillStyle = col.skin; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.5; c.stroke();
+    c.beginPath(); c.ellipse(0, 0, 5.2 * u, 3.2 * u, 0, 0, 7); c.strokeStyle = col.slime; c.lineWidth = 0.35 * u; c.stroke();
+    c.fillStyle = col.slime; c.fillRect(-1.5 * u, -2.6 * u, 3 * u, 2.1 * u); c.fillStyle = col.glow; c.fillRect(-1.1 * u, -2.3 * u, 2.2 * u, 1.5 * u); c.fillStyle = col.slime; c.fillRect(-0.12 * u, -2.6 * u, 0.24 * u, 2.1 * u);
+    for (const s of [-1, 1]) { c.beginPath(); c.arc(s * 2.7 * u, -2.9 * u, 0.5 * u, 0, 7); c.fillStyle = col.armour; c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); }
+    const ez = 1.63 * u, er = 1.35 * u;
+    c.beginPath(); c.arc(0, ez, er, 0, 7); c.fillStyle = col.rim; c.fill(); c.strokeStyle = col.slime; c.lineWidth = 0.4 * u; c.stroke(); c.beginPath(); c.arc(0, ez, er * 0.62, 0, 7); c.fillStyle = col.eye; c.fill(); c.beginPath(); c.ellipse(0, ez, er * 0.14, er * 0.55, 0, 0, 7); c.fillStyle = INK; c.fill();
+    c.restore(); return;
+  }
   const x0 = 3.6 * (B[0] / 6.2), z0 = 3.6 * (B[2] / 4.6), len = 7.2 * rig.reach * b.size;
   for (const a of armAngles(b.type, b.arms)) {
     const sx = Math.sin(a), sz = Math.cos(a), pts = Array.from({ length: 9 }, (_, i) => { const f = i / 8; return [sx * (x0 + f * len) * 1.05 * k, (sz * (z0 + f * len) * 0.6 + f * f * 5.2 * b.size * rig.reach) * k]; });
@@ -244,23 +259,25 @@ function levelPanel() {
 // ---- end monster
 const SLIDERS = [['hp', 'Hits on the eye', 20, 800, 5, num], ['armHp', 'Hits per arm', 1, 80, 1, num], ['arms', 'Arms', 0, 8, 1, num], ['spikes', 'Spikes', 0, 16, 1, num], ['size', 'Size', 0.6, 1.4, 0.05, pct], ['eye', 'Eye open', 0.08, 1, 0.02, pct], ['sway', 'Side to side', 0, 2.4, 0.1, pct], ['fire', 'Fire', 0, 2.5, 0.1, pct], ['smoke', 'Smoke', 0, 2.5, 0.1, pct], ['veil', 'Smoke over the eye', 0, 2.5, 0.1, pct]];
 const COLORS = [['skin', 'Skin'], ['slime', 'Slime'], ['glow', 'Glow'], ['eye', 'Eye'], ['rim', 'Eye rim, arm tips'], ['armour', 'Lids, spikes']];
+/** The robot crab has the same settings under other names. */
+const WORDS = { armHp: 'Hits per claw', arms: 'Claws' }, PAINT = { skin: 'Shell', slime: 'Trim', glow: 'Lights', eye: 'Eye', rim: 'Eye rim, claw guns', armour: 'Legs, joints' };
 let face = null;
 /** Tell the live fight about the monster as it is now. */
 const post = (again) => { face && drawFace(); if (tab === 'boss') $('bossFrame').contentWindow?.postMessage({ type: 'sludge-boss', boss: L.boss, again: !!again }, location.origin); };
 const drawFace = () => { const c = face.getContext('2d'); c.clearRect(0, 0, face.width, face.height); drawBoss(c, L.boss, face.width / 2, face.height * 0.4, 9); };
 function bossPanel() {
-  const box = $('tab-boss'), b = L.boss; box.replaceChildren();
+  const box = $('tab-boss'), b = L.boss, machine = !!RIGS[b.type]?.crab; box.replaceChildren();
   const cards = el('div', { className: 'cards' });
   for (const [key, preset] of Object.entries(BOSSES)) { const c = el('canvas', { width: 300, height: 200 }); drawBoss(c.getContext('2d'), preset, 150, 78, 7.5); cards.append(el('button', { className: `card${JSON.stringify(preset) === JSON.stringify(b) ? ' on' : ''}`, title: `Start from the ${preset.name}`, onclick: () => { L.boss = clone(BOSSES[key]); commit(); bossPanel(); post(true); redraw(); } }, c, el('span', { textContent: preset.name }))); }
   face = el('canvas', { width: 520, height: 330, style: 'width:100%;border-radius:5px;background:#0d2a40' });
   const name = el('input', { type: 'text', value: b.name, maxLength: 30, oninput: () => { b.name = name.value; }, onchange: () => { commit(); redraw(); } });
   box.append(h2('Pick a monster'), cards, note('Picking one replaces every setting below. Undo brings yours back.'),
     h2('This monster'), face, el('label', { className: 'row2' }, el('span', { textContent: 'Name' }), name),
-    el('label', { className: 'row2' }, el('span', { textContent: 'Body' }), pickFrom(Object.entries(RIGS).map(([k, v]) => [k, v.name]), b.type, (v) => { b.type = v; commit(); post(); redraw(); })),
-    ...SLIDERS.map(([key, label, min, max, st, fmt]) => range(label, min, max, st, b, key, fmt, () => { post(); redraw(); })),
-    el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: b.junk, onchange: (e) => { b.junk = e.target.checked; commit(); post(); redraw(); } }), 'Swallowed factory parts, with smoking chimneys'),
-    note('She can only be hurt in the eye, and only while it is open. With the arms shot off it stays open most of the time. Smoke over the eye builds as she is hurt, so the last hits have to be found.'),
-    h2('Colours'), el('div', { className: 'colors' }, ...COLORS.map(([key, label]) => { const i = el('input', { type: 'color', value: b.colors[key], oninput: () => { b.colors[key] = i.value; post(); redraw(); }, onchange: commit }); return el('label', {}, label, i); })),
+    el('label', { className: 'row2' }, el('span', { textContent: 'Body' }), pickFrom(Object.entries(RIGS).map(([k, v]) => [k, v.name]), b.type, (v) => { b.type = v; if (RIGS[v].crab) b.arms = Math.min(2, b.arms); commit(); bossPanel(); post(); redraw(); })),
+    ...SLIDERS.filter(([key]) => !(machine && key === 'spikes')).map(([key, label, min, max, st, fmt]) => range(machine && WORDS[key] ? WORDS[key] : label, min, machine && key === 'arms' ? 2 : max, st, b, key, fmt, () => { post(); redraw(); })),
+    machine ? null : el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: b.junk, onchange: (e) => { b.junk = e.target.checked; commit(); post(); redraw(); } }), 'Swallowed factory parts, with smoking chimneys'),
+    note('She can only be hurt in the eye, and only while it is open. With the arms or claws shot off it stays open most of the time. Smoke over the eye builds as she is hurt, so the last hits have to be found.'),
+    h2('Colours'), el('div', { className: 'colors' }, ...COLORS.map(([key, label]) => { if (machine) label = PAINT[key]; const i = el('input', { type: 'color', value: b.colors[key], oninput: () => { b.colors[key] = i.value; post(); redraw(); }, onchange: commit }); return el('label', {}, label, i); })),
     h2('Attacks'), note('Every attack has one way through. A phase starts when her health drops below its mark.'));
   b.phases.forEach((ph, pi) => {
     const again = () => { commit(); bossPanel(); post(); };

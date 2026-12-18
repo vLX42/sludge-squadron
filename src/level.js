@@ -27,6 +27,7 @@ export const ATTACKS = {
   sweep: { name: 'Wiper', tip: 'A stream that swings from side to side. Wait at one edge and cross right behind it.', every: [0.05, 0.4, 0.1], n: [1, 3, 1], label: 'Streams', speed: [5, 15, 9] },
   wall: { name: 'Wall with a gap', tip: 'A row right across the river. The gap walks left to right and back: go where it will be next.', every: [0.8, 5, 1.9], n: [1, 2, 1], label: 'Gaps', speed: [3, 10, 5.5] },
   spokes: { name: 'Spokes', tip: 'Straight lines that hold still for two seconds, then jump half a step. Stand between two, and move in the pause.', every: [0.08, 0.4, 0.14], n: [4, 16, 9], label: 'Spokes', speed: [5, 15, 9] },
+  crabs: { name: 'Crab drones', tip: 'Small crabs jump out of her back and come after you. They turn slowly: shoot them on the way in, or sidestep late and they fly past.', every: [1.5, 8, 3.5], n: [1, 4, 2], label: 'Crabs per launch', speed: [4, 12, 7.5] },
   shotgun: { name: 'Shotgun', tip: 'A wide cone at mixed speeds, aimed where you are. One long sidestep clears it, small moves do not.', every: [0.8, 5, 2.2], n: [3, 15, 9], label: 'Shots in the cone', speed: [5, 14, 8.5] },
 };
 /** Body half-size, how far the arms reach and how thick they are, where they sit (angle 0 points at the player), and the size of the eye. */
@@ -35,6 +36,7 @@ export const RIGS = {
   kraken: { name: 'Dome', body: [4.7, 4.1, 4.9], reach: 1.3, thick: 0.72, fan: [0.75, 2.75], eye: 0.9 },
   furnace: { name: 'Slab', body: [7.4, 2.5, 4.3], reach: 0.75, thick: 1.4, fan: [1.25, 1.9], eye: 1.15 },
   urchin: { name: 'Ball', body: [4.5, 3.7, 4.5], reach: 0.85, thick: 0.85, fan: [0.9, 2.4], eye: 1.05 },
+  crab: { name: 'Robot crab', body: [6.7, 2.3, 4.4], reach: 1, thick: 1, fan: [0.9, 0.9], eye: 0.9, crab: true },
 };
 /** Arms sit in pairs along the sides; an odd one out goes at the back. */
 export const armAngles = (type, n) => { const fan = (RIGS[type] || RIGS.mother).fan, half = Math.floor(n / 2); return Array.from({ length: n }, (_, i) => { if (i >= half * 2) return Math.PI; const a = fan[0] + (fan[1] - fan[0]) * (half > 1 ? (i % half) / (half - 1) : 0.5); return i < half ? -a : a; }); };
@@ -60,6 +62,11 @@ export const BOSSES = {
     type: 'urchin', name: 'Tar Urchin', hp: 180, armHp: 12, arms: 4, size: 0.85, spikes: 12, junk: false, eye: 0.36, sway: 1.8, fire: 0.8, smoke: 0.8, veil: 0.8,
     colors: { skin: '#15171a', slime: '#3b4046', glow: '#f2b01e', eye: '#ff6a1e', rim: '#ffe27a', armour: '#c9c2ae' },
     phases: [{ below: 1, turns: true, hold: 5, attacks: [at('spokes', 0.14, 8, 9), at('ring', 1.2, 13, 7)] }, { below: 0.45, turns: false, hold: 5, attacks: [at('spokes', 0.16, 6, 9), at('sweep', 0.11, 2, 8.5)] }],
+  },
+  crab: {
+    type: 'crab', name: 'Dredger Crab', hp: 280, armHp: 30, arms: 2, size: 1, spikes: 0, junk: false, eye: 0.3, sway: 1.6, fire: 1, smoke: 1.2, veil: 0.8,
+    colors: { skin: '#d98a1a', slime: '#262b31', glow: '#ff5a1e', eye: '#ff3020', rim: '#ffc21e', armour: '#6b747e' },
+    phases: [{ below: 1, turns: false, hold: 5, attacks: [at('crabs', 3.5, 2, 7.5), at('aimed', 1.4, 3, 10)] }, { below: 0.5, turns: true, hold: 5, attacks: [at('crabs', 2.2, 3, 8.5), at('shotgun', 1.8, 9, 8.5), at('wall', 1.6, 1, 6)] }],
   },
 };
 export const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -123,7 +130,7 @@ export function tidy(raw) {
 export function tidyBoss(raw) {
   const type = RIGS[raw?.type] ? raw.type : 'mother', base = BOSSES[type], b = { ...clone(base), ...(raw || {}), type };
   b.name = String(b.name || base.name).slice(0, 30);
-  b.hp = Math.round(clamp(b.hp, 10, 2000)); b.armHp = Math.round(clamp(b.armHp, 1, 200)); b.arms = Math.round(clamp(b.arms, 0, 8)); b.spikes = Math.round(clamp(b.spikes, 0, 16));
+  b.hp = Math.round(clamp(b.hp, 10, 2000)); b.armHp = Math.round(clamp(b.armHp, 1, 200)); b.arms = Math.round(clamp(b.arms, 0, RIGS[type].crab ? 2 : 8)); b.spikes = Math.round(clamp(b.spikes, 0, 16));
   b.size = clamp(b.size, 0.6, 1.4); b.eye = clamp(b.eye, 0.08, 1); b.sway = clamp(b.sway, 0, 2.4); b.junk = !!b.junk;
   for (const k of ['fire', 'smoke', 'veil']) b[k] = clamp(b[k], 0, 2.5);
   b.colors = Object.fromEntries(Object.entries(base.colors).map(([k, v]) => [k, /^#[0-9a-f]{6}$/i.test(raw?.colors?.[k]) ? raw.colors[k] : v]));
