@@ -50,7 +50,16 @@ const hud = {
   flash(text) { $('flash').textContent = text; $('flash').hidden = false; clearTimeout(flashTimer); flashTimer = setTimeout(() => { $('flash').hidden = true; }, 1400); },
   over(score) { $('say').hidden = true; $('intro').hidden = false; $('introHead').textContent = `Game over: ${score}`; $('introSub').textContent = 'Press Space to fly again'; },
   boss() {}, stage(name) { $('water').textContent = name; },
+  /** A score that floats up from where it was earned. */
+  pop(x, y, z, n, hot) { const e = pops[popAt++ % pops.length]; spot.set(x, y, z).project(camera); e.textContent = n.toLocaleString('en'); e.style.left = `${(spot.x * 0.5 + 0.5) * innerWidth}px`; e.style.top = `${(0.5 - spot.y * 0.5) * innerHeight}px`; e.classList.toggle('hot', hot); e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; },
+  /** Stage report: a title, up to three medals, then one line each. The last line is the total. */
+  tally(title, lines, medals, secs) {
+    const el = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' }), row = el('span', '', 'medals');
+    for (let i = 0; i < 3; i++) row.append(el(i < medals ? 'u' : 's', '★'));
+    $('say').innerHTML = ''; $('say').append(el('b', title), row, ...lines.map((l, i) => el('span', l, i === lines.length - 1 ? 'sum' : ''))); $('say').hidden = false; clearTimeout(sayTimer); sayTimer = setTimeout(() => { $('say').hidden = true; }, secs * 1000);
+  },
 };
+const pops = Array.from({ length: 14 }, () => { const e = document.createElement('i'); e.className = 'pop'; e.hidden = true; document.body.append(e); return e; }), spot = new THREE.Vector3(); let popAt = 0;
 const game = createGame({ scene, fx, sim, land, water, sound, hud }), { G, P } = game;
 
 const keys = new Set(), has = (...k) => k.some((c) => keys.has(c)) ? 1 : 0;
@@ -98,6 +107,7 @@ function frame(now) {
   if (now - shown > 120) {
     shown = now; $('score').textContent = String(G.score).padStart(8, '0'); $('high').textContent = String(G.high).padStart(8, '0');
     $('lives').textContent = G.attract ? '' : '▲'.repeat(Math.max(0, G.lives)); $('bombs').textContent = G.attract ? '' : '●'.repeat(G.bombs); $('power').style.setProperty('--n', G.power); $('toxic').style.setProperty('--t', G.taint.toFixed(3));
+    const m = game.mult(); $('chain').textContent = `x${m}`; $('chainBox').classList.toggle('idle', G.attract || !G.chain); $('chainBox').querySelector('i').style.setProperty('--t', G.chain && !G.attract ? Math.max(0, G.chainT / 3).toFixed(2) : 0);
     const b = G.boss; $('boss').hidden = !b || !!b.dead; if (b) $('boss').style.setProperty('--hp', Math.max(0, b.hp / b.max)); $('fps').textContent = `${Math.round(fps)} fps`;
   }
 }

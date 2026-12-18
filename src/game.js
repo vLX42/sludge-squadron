@@ -1,24 +1,49 @@
 // Rules of the game. Knows nothing about rendering beyond moving models around.
 import * as THREE from 'three/webgpu';
-import { Fn, color, positionLocal, length, pow, smoothstep, uniform, vec3 } from 'three/tsl';
+import { Fn, color, positionLocal, length, pow, smoothstep, uniform, vec3, normalView, mix, sin, time } from 'three/tsl';
 import { LENGTH, SITES, PAD_Y, heightAt, riverCenter, built, smooth } from './river.js';
 import * as models from './models.js';
 import { createBoss } from './boss.js';
 
 export const FLY = 5.5, SCROLL = 8.5, LEVEL = LENGTH * 2, STAGES = ['Super blue', 'Coral sea', 'Cold steel'];
 const R = (a) => (Math.random() * 2 - 1) * a, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const FOES = {                       // hp, points, hit half-width, hit half-length, seconds between shots
-  beetle: { hp: 2, pts: 150, w: 1.1, l: 1.1, rate: 3 }, rib: { hp: 1, pts: 80, w: 0.95, l: 0.8, rate: 7 },
-  turret: { hp: 9, pts: 600, w: 1.5, l: 1.5, rate: 1.9 }, pump: { hp: 14, pts: 900, w: 1.6, l: 1.6, rate: 0 },
-  raft: { hp: 8, pts: 500, w: 1.5, l: 1.5, rate: 2.1 }, barge: { hp: 12, pts: 800, w: 1.2, l: 2.8, rate: 1.8 }, mine: { hp: 2, pts: 100, w: 0.8, l: 0.8, rate: 0 },
+// Each enemy has one job, and fires in groups that are easy to read:
+//   row  = that many shots in a line, aimed where the ship was when the first one left (pressure)
+//   fan  = each shot of the row splits into these angles (hard to slip past)
+//   ring = shots all round, turned a little each time, never aimed (blocks space)
+const FOES = {                       // hp, points, hit half-width, hit half-length, seconds between volleys, shot speed
+  beetle: { hp: 2, pts: 150, w: 1.2, l: 1.2, rate: 2.6, row: 2, v: 9.5 }, rib: { hp: 1, pts: 80, w: 1.05, l: 0.9, rate: 0 },
+  turret: { hp: 9, pts: 600, w: 1.6, l: 1.6, rate: 2.3, row: 3, v: 10 }, pump: { hp: 14, pts: 900, w: 1.7, l: 1.7, rate: 0 },
+  raft: { hp: 8, pts: 500, w: 1.6, l: 1.6, rate: 2.2, ring: 8, v: 6 }, barge: { hp: 14, pts: 800, w: 1.3, l: 2.9, rate: 2.5, row: 2, fan: [-0.3, 0, 0.3], v: 8.5 },
+  mine: { hp: 2, pts: 100, w: 0.9, l: 0.9, rate: 0 },
 };
+// The stage is the same every time, so a run can be learned: distance flown, what comes, and in which lane
+// (-2 far left to 2 far right of the river). Waves swap sides to keep the ship moving, with calm stretches between.
+const STAGE = [
+  [20, 'ribs', -1], [55, 'ribs', 1], [90, 'vee', 0], [120, 'ribs', -2], [124, 'ribs', 2],
+  [160, 'mines', 1], [185, 'beetles', -1], [210, 'raft', -1], [235, 'beetles', 1], [260, 'mines', -1], [285, 'barge', 1], [305, 'vee', -1],
+  [350, 'ribs', 0],
+  [380, 'barge', -1], [400, 'vee', 1], [420, 'raft', 1], [440, 'beetles', -1], [465, 'barge', 1], [485, 'ribs', -2], [489, 'ribs', 2], [505, 'mines', 0], [525, 'raft', -1], [545, 'vee', 0],
+  [585, 'ribs', 0],
+  [610, 'beetles', -1], [625, 'barge', -1], [640, 'vee', 1], [655, 'raft', 1], [670, 'beetles', 1], [685, 'mines', 0], [700, 'barge', 1], [715, 'vee', -1], [730, 'ribs', -2], [734, 'ribs', 2], [748, 'beetles', 0],
+];
+// Where the Sludge Mother catches fire as she is hurt: x, z on her back
+const WOUNDS = [[-3.6, 0.6], [3.2, -1.2], [-1.6, -2.4], [2.2, 2.2], [-4.6, -1.4], [4.6, 0.8], [0.4, -3.2], [-2.6, 2.6]];
+const LANE = 5.2, SPEED = 16, CORE = 0.26, CHAIN_TIME = 3, FIRST_LIFE = 40000, NEXT_LIFE = 80000, MAX_LIVES = 5;
 const BOMBS = 2, MAX_BOMBS = 5, BLAST = 42;
 const SHIP_SCALE = [0.56, 0.62, 0.7, 0.78, 0.86];
 
 export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   const tracer = (hex, k, geo, n) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicNodeMaterial(), n); m.material.colorNode = color(hex).mul(k); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
   const shotMesh = tracer(0x7fd0ff, 5, new THREE.CapsuleGeometry(0.1, 0.95, 3, 8).rotateX(Math.PI / 2), 300);
-  const flakMesh = tracer(0xff5a12, 5, new THREE.SphereGeometry(0.22, 12, 8), 260);
+  // Enemy shots must never be missed: pink with a white core and a dark rim, pulsing, drawn over everything else
+  const flakMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 16, 10), new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false }), 260);
+  flakMesh.material.colorNode = Fn(() => { const f = normalView.z; return mix(vec3(0.16, 0, 0.09), mix(vec3(7, 0.35, 3.2), vec3(9, 7, 9), smoothstep(0.78, 0.95, f)), smoothstep(0.42, 0.56, f)); })();
+  flakMesh.material.positionNode = positionLocal.mul(sin(time.mul(16)).mul(0.08).add(1));
+  flakMesh.frustumCulled = false; flakMesh.count = 0; flakMesh.renderOrder = 8; scene.add(flakMesh);
+  // The only part of the ship that can be hit
+  const core = new THREE.Mesh(new THREE.SphereGeometry(CORE, 14, 10), new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false }));
+  core.material.colorNode = vec3(1.4, 4.6, 5.6).mul(sin(time.mul(9)).mul(0.25).add(0.85)); core.renderOrder = 7; core.frustumCulled = false; scene.add(core);
   // Bomb shockwave: a flat glowing ring that runs out over the whole screen
   const fade = uniform(0), ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
   ring.material.colorNode = Fn(() => { const r = length(positionLocal.xz), hot = smoothstep(0.955, 0.985, r).mul(smoothstep(1, 0.985, r)), trail = pow(smoothstep(0.72, 0.98, r), 2.5).mul(smoothstep(1, 0.985, r)); return vec3(5, 4.4, 3.4).mul(hot).add(vec3(1.9, 0.62, 0.1).mul(trail)).add(vec3(0.5, 0.2, 0.06).mul(smoothstep(1, 0.2, r))).mul(fade); })();
@@ -26,11 +51,12 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   scene.add(ring);
   const ship = models.player(), hero = ship.group; scene.add(hero);
   const boss = createBoss(models.bossJunk); scene.add(boss.root);
-  const G = { z: 0, x: 0, t: 0, speed: SCROLL, level: 1, goal: -LEVEL, phase: 'run', attract: true, score: 0, high: +(localStorage.getItem('sludge-high') || 0), lives: 3, power: 1, bombs: BOMBS, blast: null, taint: 0, heat: 0, safe: 2, shake: 0, vx: 0, shots: [], flak: [], foes: [], drops: [], groups: new Map(), nextAir: 1.5, nextWater: 1, nextOil: 0, boss: null, gid: 0 };
+  const G = { z: 0, x: 0, t: 0, speed: SCROLL, level: 1, goal: -LEVEL, phase: 'run', attract: true, score: 0, high: +(localStorage.getItem('sludge-high') || 0), lives: 3, power: 1, bombs: BOMBS, blast: null, taint: 0, heat: 0, safe: 2, shake: 0, knock: 0, doom: 0, shots: [], flak: [], foes: [], drops: [], groups: new Map(), nextOil: 0, boss: null, si: 0, chain: 0, chainT: 0, nextLife: FIRST_LIFE, stat: { total: 0, killed: 0, lost: 0 } };
   const P = { x: 0, dz: 5, px: 0, pz: 5, size: SHIP_SCALE[0], bank: 0 };
+  let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);   // what the stage decides by chance is the same every run
 
   const pool = {}, take = (k) => { const m = pool[k]?.pop() || models[k](); scene.add(m); return m; }, give = (k, m) => { scene.remove(m); (pool[k] ||= []).push(m); };
-  const spawn = (kind, o) => { const f = { kind, d: FOES[kind], m: take(kind), t: 0, hp: FOES[kind].hp + (G.level - 1) * 2 * (FOES[kind].hp > 2), fire: 0.6 + Math.random() * 1.6, y: 1, ...o }; if (f.group) G.groups.set(f.group, (G.groups.get(f.group) || 0) + 1); G.foes.push(f); return f; };
+  const spawn = (kind, o) => { const f = { kind, d: FOES[kind], m: take(kind), t: 0, hp: FOES[kind].hp + (G.level - 1) * 2 * (FOES[kind].hp > 2), r: rnd(), fire: 0.7 + rnd() * 1.1, vol: 0, pop: 0, y: 1, ...o }; G.stat.total++; if (f.group) G.groups.set(f.group, (G.groups.get(f.group) || 0) + 1); G.foes.push(f); return f; };
   const remove = (f) => { give(f.kind, f.m); G.foes.splice(G.foes.indexOf(f), 1); };
   const say = (text, sub = '', secs = 3) => hud.say(text, sub, secs);
 
@@ -52,22 +78,35 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   // ---- player
   function setPower(n) { G.power = clamp(n, 1, 5); ship.tiers.forEach((t, i) => { t.visible = G.power > i; }); }
   setPower(1);
-  /** Any hit costs one power level first, then a life. */
+  /** A shot or a collision. A bomb dropped in the next instant still saves the ship; a tree is final. */
   function hit(why) {
-    if (G.safe > 0 || G.attract) return;
-    const z = G.z + P.dz; G.safe = 1.6;
-    if (why === 'tree') { leaves(P.x, z); G.vx = P.x > riverCenter(z) ? -16 : 16; }
-    if (G.power > 1) { setPower(G.power - 1); explode(P.x, FLY, z, 0, false); hud.flash(why === 'tree' ? 'Tree! Cannon lost' : 'Cannon lost'); return; }
-    explode(P.x, FLY, z, 1); G.safe = 2.6; hud.flash(why === 'tree' ? 'Tree! Ship lost' : 'Ship lost');
+    if (G.safe > 0 || G.attract || G.doom > 0) return;
+    if (why === 'tree') lose(why); else G.doom = 0.1;
+  }
+  /** Any hit costs one power level first, then a life. Either way the chain is gone and the shots around the ship are cleared. */
+  function lose(why) {
+    const z = G.z + P.dz; G.safe = 1.6; G.doom = 0; G.chain = 0;
+    if (why === 'tree') { leaves(P.x, z); G.knock = P.x > riverCenter(z) ? -20 : 20; }
+    if (G.power > 1) { setPower(G.power - 1); explode(P.x, FLY, z, 0, false); G.flak = G.flak.filter((s) => Math.hypot(s.x - P.x, s.z - z) > 9); hud.flash(why === 'tree' ? 'Tree! Cannon lost' : 'Cannon lost'); return; }
+    explode(P.x, FLY, z, 1); G.safe = 2.6; G.flak.length = 0; G.stat.lost++; hud.flash(why === 'tree' ? 'Tree! Ship lost' : 'Ship lost');
     if (--G.lives <= 0) { G.attract = true; hud.over(G.score); }
   }
-  const points = (n) => { if (G.attract) return; G.score += n; if (G.score > G.high) { G.high = G.score; localStorage.setItem('sludge-high', G.high); } };
+  const mult = () => 1 + Math.min(7, Math.floor(G.chain / 5));
+  const points = (n) => {
+    if (G.attract) return; G.score += n; if (G.score > G.high) { G.high = G.score; localStorage.setItem('sludge-high', G.high); }
+    while (G.score >= G.nextLife) { G.nextLife += NEXT_LIFE; if (G.lives < MAX_LIVES) { G.lives++; hud.flash('Extra ship'); sound.power(); } }
+  };
+  /** Points for something destroyed. Kills in quick succession build the chain; a bomb scores plain points. */
+  const score = (pts, x, y, z, bombed) => {
+    if (G.attract) return; if (!bombed) { G.chain++; G.chainT = CHAIN_TIME; }
+    const m = bombed ? 1 : mult(); points(pts * m); hud.pop(x, y, z, pts * m, m > 1);
+  };
   const CANNONS = [[[-0.72, 0], [0.72, 0]], [[0, 0], [-1.5, 0], [1.5, 0]], [[-0.72, 0], [0.72, 0], [-2.35, 0], [2.35, 0]], [[-0.72, 0], [0.72, 0], [-1.5, -7], [1.5, 7], [0, 0]], [[-0.72, 0], [0.72, 0], [0, 0], [-1.5, -6], [1.5, 6], [-2.35, -14], [2.35, 14]]];
 
   function reset(attract) {
     for (const f of [...G.foes]) remove(f); for (const d of G.drops.splice(0)) give(d.kind, d.m); G.blast = null; ring.scale.setScalar(0.001);
     G.shots.length = G.flak.length = 0; G.groups.clear(); SITES.forEach((s) => { s.last = null; });
-    Object.assign(G, { z: Math.ceil(G.z / LENGTH) * LENGTH, level: 1, phase: 'run', attract, score: 0, lives: 3, bombs: BOMBS, taint: 0, safe: 2, nextAir: 1.5, nextWater: 1, boss: null, speed: SCROLL });
+    Object.assign(G, { z: Math.ceil(G.z / LENGTH) * LENGTH, level: 1, phase: 'run', attract, score: 0, lives: 3, bombs: BOMBS, taint: 0, safe: 2, boss: null, speed: SCROLL, si: 0, chain: 0, doom: 0, knock: 0, nextLife: FIRST_LIFE, stat: { total: 0, killed: 0, lost: 0 } }); seed = 7;
     G.goal = G.z - LEVEL; boss.root.visible = false; hud.boss(null); setPower(attract ? 3 : 1); P.x = 0; P.dz = 5; P.px = 0; P.pz = G.z + 5; water.setPreset(STAGES[0]); hud.stage(STAGES[0]); sim.clean.value = 1; setTimeout(() => { if (G.phase === 'run') sim.clean.value = 0; }, 1500);
   }
 
@@ -75,45 +114,46 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   /** Big bomb: the blast wave kills what it passes, see blastTick. */
   function dropBomb() {
     if (G.attract || G.bombs < 1 || G.blast) return;
-    G.bombs--; G.blast = { x: P.x, dz: P.dz, r: 0, boss: false }; G.safe = Math.max(G.safe, 1.2); G.shake = 0.9; sound.bomb();
+    G.bombs--; G.doom = 0; G.blast = { x: P.x, dz: P.dz, r: 0, boss: false }; G.safe = Math.max(G.safe, 1.2); G.shake = 0.9; sound.bomb();
   }
   function blastTick(dt) {
     const b = G.blast, z = G.z + b.dz; b.r += 48 * dt;
     ring.position.set(b.x, FLY + 1, z); ring.scale.setScalar(b.r); fade.value = Math.pow(1 - b.r / BLAST, 0.6);
     for (let i = 0; i < 8; i++) { const a = (i + Math.random()) * 0.785, x = b.x + Math.sin(a) * b.r, wz = z + Math.cos(a) * b.r; if (Math.abs(x) < 30 && Math.abs(wz - G.z) < 30 && heightAt(x, wz) < 0) sim.disturb(x, wz, x + Math.cos(a) * 2, wz - Math.sin(a) * 2, 0.9, -0.3, 0.1); }
-    for (const f of [...G.foes]) if (f.z > G.z - 27 && Math.hypot(f.x - b.x, f.z - z) < b.r) kill(f);
+    for (const f of [...G.foes]) if (f.z > G.z - 27 && Math.hypot(f.x - b.x, f.z - z) < b.r) kill(f, true);
     G.flak = G.flak.filter((s) => Math.hypot(s.x - b.x, s.z - z) > b.r);
-    if (G.boss && !b.boss && Math.hypot(G.boss.x - b.x, G.boss.wz - z) < b.r) { b.boss = true; if (!G.boss.dead && G.boss.rise >= 0.9) { for (const a of boss.arms) if (a.hp > 0) hurtArm(a, 10); hurtBoss(30); } }
+    if (G.boss && !b.boss && Math.hypot(G.boss.x - b.x, G.boss.wz - z) < b.r) { b.boss = true; if (!G.boss.dead && G.boss.rise >= 0.9) { for (const a of boss.arms) if (a.hp > 0) hurtArm(a, 10, true); hurtBoss(30); } }
     if (b.r >= BLAST) { G.blast = null; ring.scale.setScalar(0.001); }
   }
 
-  function kill(f) {
+  function kill(f, bombed) {
     const land_ = f.kind === 'turret' || f.kind === 'pump', air = f.kind === 'beetle' || f.kind === 'rib';
-    explode(f.x, air ? FLY : f.y + 0.6, f.z, air ? 0 : 1, !land_); points(f.d.pts);
+    explode(f.x, air ? FLY : f.y + 0.6, f.z, air ? 0 : 1, !land_); score(f.d.pts, f.x, air ? FLY : f.y + 1, f.z, bombed); G.stat.killed++;
     if (land_) { const m = take('wreck'); m.position.copy(f.m.position); G.drops.push({ kind: 'wreck', m, x: f.x, z: f.z, t: 0 }); }
     if (f.kind === 'mine') for (let i = 0; i < 6; i++) fireAt(f.x, 1, f.z, i * 1.047, 7);
     if (f.kind === 'barge') sim.disturb(f.x, f.z, f.x, f.z, 2.4, 0, 0, 0.9);
-    let drop = land_ ? Math.random() < 0.4 : f.kind === 'barge';
+    let drop = land_ ? f.r < 0.4 : f.kind === 'barge';
     if (f.group) { const n = G.groups.get(f.group) - 1; G.groups.set(f.group, n); f.group.killed = (f.group.killed || 0) + 1; if (!n && f.group.killed === f.group.size) drop = true; }
-    if ((f.kind === 'pump' || f.kind === 'barge') && Math.random() < 0.35) dropItem('bomb', f.x, f.z); else if (drop && !(G.blast && f.group)) dropItem('capsule', f.x, f.z);   // no free cannons for bombing formations
+    if ((f.kind === 'pump' || f.kind === 'barge') && f.r > 0.65) dropItem('bomb', f.x, f.z); else if (drop && !(bombed && f.group)) dropItem('capsule', f.x, f.z);   // no free cannons for bombing formations
     remove(f);
   }
   const fireAt = (x, y, z, a, v = 10) => { if (G.flak.length < 250) G.flak.push({ x, y, z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, t: 0 }); };
   const aim = (x, z) => Math.atan2(P.x - x, G.z + P.dz - z);
 
-  // ---- waves of enemies
-  function airWave() {
-    const left = Math.random() < 0.5 ? -1 : 1;
-    if (Math.random() < 0.6) { const group = { size: 5 }, x0 = riverCenter(G.z - 26) + R(6); for (let i = 0; i < 5; i++) spawn('beetle', { x: x0, z: G.z - 27 - i * 2.4, y: FLY, path: (t) => x0 + Math.sin(Math.max(0, t - i * 0.2) * 1.5) * 8 * left, v: 10, group }); }
-    else for (const s of [-1, 1]) { const group = { size: 7 }, x0 = riverCenter(G.z - 26) + s * 6; for (let i = 0; i < 7; i++) spawn('rib', { x: x0, z: G.z - 27 - i * 1.25, y: FLY, path: (t) => x0 + Math.sin(t * 1.9 + i * 0.0) * 3.2 * s, v: 8.5, group }); }
-  }
-  function waterThing(progress) {
-    const z = G.z - 30; let best = null;
-    for (let i = 0; i < 24; i++) { const x = riverCenter(z) + R(14), d = Math.min(-heightAt(x, z), -heightAt(x, z + 4), -heightAt(x, z + 9)); if (!built(x, z, 4) && (!best || d > best.d)) best = { x, d }; }
-    if (!best || best.d < 1) return; const r = Math.random();
-    if (r < 0.36) spawn('barge', { x: best.x, z, off: best.x - riverCenter(z) });
-    else if (r < 0.66) spawn('raft', { x: best.x, z });
-    else for (let i = 0; i < 3 + G.level; i++) { const x = best.x + R(6), mz = z - R(5); if (heightAt(x, mz) < -0.8 && !built(x, mz)) spawn('mine', { x, z: mz }); }
+  // ---- waves of enemies, see STAGE
+  /** Deep water at or near x, for things that float. */
+  const deep = (x0, z) => { for (let i = 0; i < 17; i++) { const x = x0 + Math.ceil(i / 2) * 1.5 * (i % 2 ? 1 : -1); if (!built(x, z, 4) && Math.min(-heightAt(x, z), -heightAt(x, z + 4), -heightAt(x, z + 9)) >= 1) return x; } return null; };
+  function wave(kind, lane) {
+    const z = G.z - 28, x0 = riverCenter(z - 2) + lane * LANE, swing = lane > 0 ? -1 : lane < 0 ? 1 : G.si % 2 ? 1 : -1, more = Math.min(2, G.level - 1);
+    if (kind === 'ribs') { const n = 6 + more, group = { size: n }; for (let i = 0; i < n; i++) spawn('rib', { x: x0, z: z - i * 1.3, y: FLY, path: (t) => x0 + Math.sin(t * 1.9) * 3 * swing, v: 8.5, group }); }
+    else if (kind === 'beetles') { const group = { size: 5 }; for (let i = 0; i < 5; i++) spawn('beetle', { x: x0, z: z - i * 2.4, y: FLY, path: (t) => x0 + Math.sin(Math.max(0, t - i * 0.2) * 1.5) * 8 * swing, v: 10, group }); }
+    else if (kind === 'vee') { const group = { size: 5 }; for (let k = -2; k <= 2; k++) { const x = x0 + k * 1.9; spawn('beetle', { x, z: z - Math.abs(k) * 1.6, y: FLY, path: () => x, v: 13, group }); } }   // a fast dive, point first
+    else {
+      const x = deep(x0, z); if (x === null) return;
+      if (kind === 'barge') spawn('barge', { x, z, off: x - riverCenter(z) });
+      else if (kind === 'raft') spawn('raft', { x, z });
+      else for (let i = 0; i < 4 + more; i++) { const a = i * 2.4, d = 1.5 + i * 0.8, mx = x + Math.cos(a) * d, mz = z - Math.sin(a) * d; if (heightAt(mx, mz) < -0.8 && !built(mx, mz)) spawn('mine', { x: mx, z: mz }); }
+    }
   }
   function sites() {
     for (const s of SITES) { const wz = s.z + LENGTH * Math.round((G.z - 30 - s.z) / LENGTH); if (Math.abs(wz - (G.z - 30)) < 2 && s.last !== wz && wz > G.goal - 4) { s.last = wz; spawn(s.kind, { x: s.x, z: wz, y: PAD_Y, side: s.side, still: true }); } }
@@ -132,25 +172,45 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
     if (k > 0.2) { const a = b.t * 2.3; sim.disturb(b.x + Math.cos(a) * 6, b.wz + Math.sin(a) * 4.6, b.x + Math.cos(a + 0.15) * 6, b.wz + Math.sin(a + 0.15) * 4.6, 1.5, -0.03, 0.02, 0.05 * k); sim.disturb(b.x, b.wz, b.x, b.wz + 0.1, 5, 0, 0, 0.012 * k); }
     boss.arms.forEach((arm, i) => { if (arm.hp > 0 && i % 3 === Math.floor(b.t * 20) % 3) sim.disturb(b.x + arm.tip.x, b.wz + arm.tip.z, b.x + arm.tip.x, b.wz + arm.tip.z, 0.9, -0.04, 0.015, 0.05); });
     const j = boss.root.children[1].userData.stacks; if (b.rise > 0.5 && Math.random() < dt * 22) { const [x, y, z, a] = j[Math.floor(Math.random() * 4)]; fx.add(b.x + x + a, y + 1.5 + boss.root.position.y, b.wz + z, R(0.5), 3, 1.2 + R(0.5), { color: Math.random() < 0.35 ? [0.2, 0.24, 0.03] : [0.05, 0.04, 0.06], add: 0, size: 0.7, grow: 3, life: 2, drag: 0.4, alpha: 0.55 }); }
+    // The worse she is hurt, the more she burns. Near the end smoke drifts over the eye in gusts, so the weak spot has to be found.
+    if (b.rise > 0.5) {
+      const hurt = b.dead ? 1 : 1 - b.hp / b.max, heat = Math.max(hurt, ((boss.arms.length - alive) / boss.arms.length) * 0.55), y0 = boss.root.position.y;
+      const flame = (x, y, z, s) => fx.add(x + R(0.5), y, z + R(0.5), R(0.7), 2.5 + Math.random() * 2.5, R(0.7), { color: [9, 3.2, 0.7], add: 0.9, cool: true, size: 0.6 * s, grow: 1.4 * s, life: 0.35 + Math.random() * 0.35, drag: 1 });
+      const GREY = [[0.05, 0.045, 0.05], [0.26, 0.23, 0.2], [0.12, 0.11, 0.11]];                                    // soot, with some puffs lit by the fire
+      const smoke = (x, y, z, s, a, rise) => fx.add(x + R(0.6), y, z + R(0.6), 0.4 + R(0.5), rise, R(0.5), { color: GREY[Math.floor(Math.random() * 3)], add: 0, size: s, grow: s * 1.2, life: 2.6, drag: 0.35, alpha: a });
+      WOUNDS.forEach(([x, z], i) => {
+        if (heat < (i + 1) / (WOUNDS.length + 2)) return; const y = y0 + 3.1 * Math.sqrt(Math.max(0, 1 - (x / 6.2) ** 2 - (z / 4.6) ** 2)) + 0.2;
+        if (Math.random() < dt * 15) flame(b.x + x, y, b.wz + z, 1 + heat); if (Math.random() < dt * 8) smoke(b.x + x, y + 1, b.wz + z, 1.4, 0.6, 2 + Math.random());
+      });
+      for (const arm of boss.arms) if (arm.hp <= 0 && Math.random() < dt * 9) flame(b.x + Math.sin(arm.a) * 4.4, y0 + 1.2, b.wz + Math.cos(arm.a) * 2.6, 1.3);   // the stumps burn
+      const veil = b.dead ? 0 : smooth(0.45, 0.95, hurt) * (0.55 + 0.45 * Math.sin(b.t * 0.9));
+      if (Math.random() < dt * 40 * veil) { const up = 2.4 + Math.random() * 1.6; smoke(b.x + R(2), y0 + 2.9 + up, b.wz + 1.7 + up * 0.82 + R(1.4), 2.3, 0.85, 0.3); }   // 0.82: straight between the eye and the camera
+    }
 
     if (b.dead) {
       b.dead += dt; if (b.dead < 2.8 && Math.random() < dt * 11) explode(b.x + R(6), 2 + R(1), b.wz + R(4), Math.random() < 0.4 ? 1 : 0); b.rise = Math.max(0, 1 - Math.max(0, b.dead - 1.6) / 2.4);
-      if (b.dead > 2.9 && !b.gone) { b.gone = true; for (let i = 0; i < 3; i++) explode(b.x + R(2), 2, b.wz + R(2), 1); for (let i = 0; i < 10; i++) { const a = i * 0.628; sim.disturb(b.x + Math.cos(a) * 4, b.wz + Math.sin(a) * 4, b.x + Math.cos(a) * 5, b.wz + Math.sin(a) * 5, 1.8, -0.9, 0.5); } G.shake = 1.1; sim.clean.value = 1; say('River clean', `Stage ${G.level} complete`, 4); }
-      if (b.dead > 7.5) { boss.root.visible = false; G.boss = null; G.phase = 'run'; G.level++; if (!G.attract) G.bombs = Math.min(MAX_BOMBS, G.bombs + 1); G.goal -= LEVEL; sim.clean.value = 0; const s = STAGES[(G.level - 1) % STAGES.length]; water.setPreset(s); hud.stage(s); say(`Stage ${G.level}`, s, 3); }
+      if (b.dead > 2.9 && !b.gone) { b.gone = true; for (let i = 0; i < 3; i++) explode(b.x + R(2), 2, b.wz + R(2), 1); for (let i = 0; i < 10; i++) { const a = i * 0.628; sim.disturb(b.x + Math.cos(a) * 4, b.wz + Math.sin(a) * 4, b.x + Math.cos(a) * 5, b.wz + Math.sin(a) * 5, 1.8, -0.9, 0.5); } G.shake = 1.1; sim.clean.value = 1; if (G.attract) say('River clean', `Stage ${G.level} complete`, 4); else tally(); }
+      if (b.dead > 8.6) { boss.root.visible = false; G.boss = null; G.phase = 'run'; G.level++; G.si = 0; seed = 7; G.stat = { total: 0, killed: 0, lost: 0 }; if (!G.attract) G.bombs = Math.min(MAX_BOMBS, G.bombs + 1); G.goal -= LEVEL; sim.clean.value = 0; const s = STAGES[(G.level - 1) % STAGES.length]; water.setPreset(s); hud.stage(s); say(`Stage ${G.level}`, s, 3); }
       return;
     }
     if (b.rise < 1) return;
-    if ((b.arm -= dt) < 0 && alive) { const list = boss.arms.filter((a) => a.hp > 0), a = list[Math.floor(Math.random() * list.length)]; b.arm = 1.5 / (1 + (6 - alive) * 0.18 + G.level * 0.12); const x = b.x + a.tip.x, z = b.wz + a.tip.z, q = aim(x, z); for (const o of G.level > 1 ? [-0.2, 0, 0.2] : [0]) fireAt(x, 2, z, q + o, 10.5); sound.spit(); }
+    if ((b.arm -= dt) < 0 && alive) { const list = boss.arms.filter((a) => a.hp > 0), a = list[Math.floor(Math.random() * list.length)]; b.arm = 1.5 / (1 + (6 - alive) * 0.18 + G.level * 0.12); const x = b.x + a.tip.x, z = b.wz + a.tip.z, q = aim(x, z); for (const o of G.level > 1 ? [-0.2, 0, 0.2] : [0]) for (const v of [10.5, 9.3]) fireAt(x, 2, z, q + o, v); sound.spit(); }
     if (openEye && (b.ring -= dt) < 0) { b.ring = alive ? 1.6 : 0.95; const n = alive ? 11 : 15, o = b.t; for (let i = 0; i < n; i++) fireAt(b.x, 4, b.wz + 1.7, o + (i / n) * 6.283, 7.5); sound.spit(); }
     if (Math.hypot((b.x - P.x) / 6.4, (b.wz - G.z - P.dz) / 4.8) < 1) hit('boss');
   }
-  function hurtArm(a, n) {
-    const b = G.boss, x = b.x + a.tip.x, z = b.wz + a.tip.z; boss.armSkin.hurt.value = 0.1; a.hp -= n;
-    if (a.hp <= 0) { explode(x, 2, z, 1); points(1500); if (Math.random() < 0.5) dropItem('capsule', x, z); }
+  function hurtArm(a, n, bombed) {
+    const b = G.boss, x = b.x + a.tip.x, z = b.wz + a.tip.z; boss.armSkin.hurt.value = 0.1; a.hp -= n; G.chainT = CHAIN_TIME;
+    if (a.hp <= 0) { explode(x, 2, z, 1); score(1500, x, 2, z, bombed); if (Math.random() < 0.5) dropItem('capsule', x, z); }
   }
   function hurtBoss(n) {
-    const b = G.boss; boss.skin.hurt.value = 0.22; b.hp -= n;
-    if (b.hp <= 0) { b.dead = 0.01; points(20000); G.flak.length = 0; sound.roar(); }
+    const b = G.boss; boss.skin.hurt.value = 0.22; b.hp -= n; G.chainT = CHAIN_TIME;
+    if (b.hp <= 0) { b.dead = 0.01; points(20000); hud.pop(b.x, 4, b.wz, 20000, true); G.flak.length = 0; sound.roar(); }
+  }
+  /** Stage report, in the spirit of Sky Force: how much was destroyed, and three medals to play for. */
+  function tally() {
+    const s = G.stat, pct = s.total ? Math.round(100 * s.killed / s.total) : 0, clean = s.lost === 0, bonus = pct * 100 * G.level + (clean ? 10000 : 0) + G.bombs * 2000;
+    points(bonus);
+    hud.tally(`Stage ${G.level} clear`, [`Destroyed ${pct}%`, clean ? 'No ship lost  +10,000' : `Ships lost: ${s.lost}`, `Bombs saved: ${G.bombs} x 2,000`, `Bonus ${bonus.toLocaleString('en')}`], (pct >= 70) + (pct >= 90) + clean, 5.5);
   }
   /** Returns true when the shot is used up. */
   function shootBoss(s) {
@@ -172,6 +232,8 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
 
   function tick(dt, input) {
     G.t += dt; G.safe -= dt; G.heat -= dt; G.shake *= Math.exp(-5 * dt);
+    if (G.doom > 0 && (G.doom -= dt) <= 0) lose();
+    if (G.chain && (G.chainT -= dt) < 0) { G.chain = Math.max(0, (mult() - 2) * 5); G.chainT = CHAIN_TIME; }   // too slow: one step down, not all the way
     const left = G.z - G.goal, want = G.phase === 'run' ? Math.min(SCROLL, left * 0.75 + 0.15) : 0;
     G.speed += (want - G.speed) * Math.min(1, dt * 2.5); G.z = Math.max(G.goal, G.z - G.speed * dt);
     const progress = clamp(1 - left / LEVEL, 0, 1);
@@ -181,32 +243,34 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
     if (G.phase === 'run' && (G.nextOil -= dt) < 0) { G.nextOil = 0.5; if (Math.random() < progress * 1.5 - 0.25) { const z = G.z - 29 - Math.random() * 5, x = riverCenter(z) + R(17); for (let i = 0; i < 4; i++) { const ox = x + R(2.5), oz = z + R(2); sim.disturb(ox, oz, ox + R(2), oz + R(1), 0.8 + progress * 1.1, 0, 0, 0.25 + progress * 0.45); } } }
 
     // Ship
-    const [mx, my, fire] = G.attract ? pilot() : input(); G.vx += (mx * 17 - G.vx) * Math.min(1, dt * 9);
-    P.x = clamp(P.x + G.vx * dt, -21, 21); P.dz = clamp(P.dz + my * 14 * dt, -12, 9); const pz = G.z + P.dz;
+    // The same speed in every direction and no lag at all; only the banking of the model is eased
+    const [ix, iy, fire] = G.attract ? pilot() : input(), len = Math.max(1, Math.hypot(ix, iy)), mx = ix / len, my = iy / len;
+    G.knock *= Math.exp(-7 * dt); P.bank += (mx - P.bank) * Math.min(1, dt * 14);
+    P.x = clamp(P.x + (mx * SPEED + G.knock) * dt, -21, 21); P.dz = clamp(P.dz + my * SPEED * dt, -12, 9); const pz = G.z + P.dz;
     P.size += (SHIP_SCALE[G.power - 1] - P.size) * Math.min(1, dt * 6);
-    hero.scale.setScalar(P.size); hero.position.set(P.x, FLY + Math.sin(G.t * 2) * 0.08, pz); hero.rotation.set(0, 0, -G.vx * 0.032); hero.visible = G.safe < 0 || G.attract || Math.sin(G.t * 40) > 0;
+    hero.scale.setScalar(P.size); hero.position.set(P.x, FLY + Math.sin(G.t * 2) * 0.08, pz); hero.rotation.set(0, 0, -P.bank * 0.55); hero.visible = G.safe < 0 || G.attract || Math.sin(G.t * 40) > 0; core.position.set(P.x, FLY + 0.55, pz); core.visible = !G.attract && hero.visible;
     if (heightAt(P.x, pz) < 0) for (const s of [-0.45, 0.45]) sim.disturb(P.px + s * P.size * 2, P.pz, P.x + s * P.size * 2, pz, 0.5, -0.011, 0.006);
     P.px = P.x; P.pz = pz;
-    if (land.treeAt(P.x, pz, 0.75 * P.size + 0.1)) hit('tree');
+    if (land.treeAt(P.x, pz, 0.5)) hit('tree');
     if (fire && G.heat <= 0) { G.heat = G.power >= 5 ? 0.1 : 0.12; for (const [x, a] of CANNONS[G.power - 1]) G.shots.push({ x: P.x + x * P.size, z: pz - 1.3 * P.size, vx: a, t: 0 }); sound.shot(); }
 
     // Shots glide down and land after 30 units
     const v = 47 + G.speed;
     for (let i = G.shots.length - 1; i >= 0; i--) {
       const s = G.shots[i]; s.t += dt; s.z -= v * dt; s.x += s.vx * dt; const f = (s.t * v) / 31; s.y = FLY + (0.1 - FLY) * f * f; let gone = shootBoss(s);
-      if (!gone) for (const e of G.foes) if (Math.abs(e.x - s.x) < e.d.w && Math.abs(e.z - s.z) < e.d.l) { gone = true; fx.add(s.x, e.y + 1, s.z, 0, 1, 0, { color: [3, 6, 9], add: 1, size: 0.4, grow: 0.7, life: 0.12 }); if (--e.hp <= 0) kill(e); break; }
+      if (!gone) for (const e of G.foes) if (e.z > G.z - 25.5 && Math.abs(e.x - s.x) < e.d.w && Math.abs(e.z - s.z) < e.d.l) { gone = true; e.pop = 1; fx.add(s.x, e.y + 1, s.z, 0, 1, 0, { color: [3, 6, 9], add: 1, size: 0.4, grow: 0.7, life: 0.12 }); if (--e.hp <= 0) kill(e); break; }
       if (!gone && f >= 1) { splash(s.x, s.z, 0.04); gone = true; } if (gone) G.shots.splice(i, 1);
     }
 
     if (G.phase === 'run') {
-      sites(); if (left > 46) { if ((G.nextAir -= dt) < 0) { G.nextAir = Math.max(2, 4.2 - G.level * 0.4) + Math.random() * 2; airWave(); } if ((G.nextWater -= dt) < 0) { G.nextWater = 2.6 + Math.random() * 1.8; waterThing(progress); } }
+      sites(); for (const flown = LEVEL - left; G.si < STAGE.length && STAGE[G.si][0] <= flown;) { const [, kind, lane] = STAGE[G.si++]; wave(kind, lane); }
     }
     if (G.boss) bossTick(dt);
     if (G.blast) blastTick(dt);
 
     for (const f of [...G.foes]) {
       f.t += dt; const ox = f.x, oz = f.z, m = f.m, flying = !!f.path;
-      if (flying) { f.z += (f.v - G.speed) * dt; f.x = f.path(f.t); m.position.set(f.x, FLY, f.z); m.rotation.set(0, Math.PI, clamp((f.x - ox) / dt * 0.05, -0.8, 0.8)); m.scale.setScalar(f.kind === 'rib' ? 0.85 : 0.9); if (Math.hypot(f.x - P.x, f.z - pz) < 0.75 + P.size) { hit(); if (!G.attract) { f.hp = 0; kill(f); continue; } } }
+      if (flying) { f.z += (f.v - G.speed) * dt; f.x = f.path(f.t); m.position.set(f.x, FLY, f.z); m.rotation.set(0, Math.PI, clamp((f.x - ox) / dt * 0.05, -0.8, 0.8)); if (Math.hypot(f.x - P.x, f.z - pz) < f.d.w * 0.7 + CORE) { hit(); if (!G.attract) { f.hp = 0; kill(f); continue; } } }
       else if (f.still) { m.position.set(f.x, f.y, f.z); if (f.kind === 'pump' && heightAt(f.x - f.side * 7, f.z) < 0) sim.disturb(f.x - f.side * 6.6, f.z - 1.1, f.x - f.side * 7.4, f.z + 1.1, 0.8, 0.012, 0.005, 0.045); }
       else if (f.kind === 'barge') {
         f.z += 2.6 * dt; f.x = riverCenter(f.z) + f.off; const a = Math.atan2(f.x - ox, f.z - oz) + Math.PI, sx = -Math.sin(a), cz = -Math.cos(a); m.rotation.set(Math.sin(f.t * 2) * 0.02, a, Math.sin(f.t * 1.6) * 0.04); m.position.set(f.x, -0.1 + Math.sin(f.t * 2.2) * 0.05, f.z);
@@ -214,11 +278,19 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
         for (const s of [-1.1, 1.1]) sim.disturb(ox + sx + cz * s, oz + cz - sx * s, f.x + sx + cz * s, f.z + cz - sx * s, 0.24, 0.03, 0.045);
         sim.disturb(ox - sx * 2.7, oz - cz * 2.7, f.x - sx * 2.7, f.z - cz * 2.7, 0.75, -0.045, 0.02, 0.035);
       } else { m.position.set(f.x, Math.sin(f.t * 1.8 + f.x) * 0.1, f.z); m.rotation.set(Math.sin(f.t * 1.3) * 0.06, f.t * 0.3, Math.sin(f.t * 1.7) * 0.06); if (Math.random() < dt * 4) sim.disturb(f.x, f.z, f.x, f.z, f.kind === 'mine' ? 0.6 : 1.5, -0.03, 0.02); }
+      f.pop *= Math.exp(-14 * dt); m.scale.setScalar((flying ? (f.kind === 'rib' ? 0.85 : 0.9) : 1) * (1 + f.pop * 0.13));          // a hit shows
       const h = m.userData.head; if (h) h.rotation.y = aim(f.x, f.z) - m.rotation.y;
-      if (f.d.rate && (f.fire -= dt) < 0 && f.z < G.z + 5 && f.z > G.z - 25) { f.fire = f.d.rate * (0.8 + Math.random() * 0.5) / (1 + (G.level - 1) * 0.25); fireAt(f.x, flying ? FLY : f.y + 1, f.z, aim(f.x, f.z), 9.5 + G.level); }
+      // Volleys. Nothing fires from off the top of the screen, from behind the ship, or (on ground and water) with the ship right on top of it.
+      const y = flying ? FLY : f.y + 1, v = (f.d.v || 0) + G.level * 0.6;
+      if (f.vol) { if ((f.gap -= dt) < 0) { f.gap = 0.11; f.vol--; for (const o of f.d.fan || [0]) fireAt(f.x, y, f.z, f.aim + o, v); } }
+      else if (f.d.rate && (f.fire -= dt) < 0 && f.z > G.z - 24 && f.z < pz - (flying ? 0 : 3) && (flying || Math.hypot(f.x - P.x, f.z - pz) > 4.5)) {
+        f.fire = f.d.rate * (0.9 + 0.2 * f.r) / (1 + (G.level - 1) * 0.2);
+        if (f.d.ring) { f.spin = (f.spin || 0) + 0.39; for (let i = 0; i < f.d.ring; i++) fireAt(f.x, y, f.z, f.spin + (i * 6.283) / f.d.ring, v); }
+        else { f.aim = aim(f.x, f.z); f.vol = f.d.row + (G.level > 2 ? 1 : 0); f.gap = 0; }
+      }
       if (f.z > G.z + 22) { if (f.group) G.groups.set(f.group, G.groups.get(f.group) - 1); remove(f); }
     }
-    for (let i = G.flak.length - 1; i >= 0; i--) { const b = G.flak[i]; b.t += dt; b.x += b.vx * dt; b.z += (b.vz - G.speed) * dt; b.y += (FLY - b.y) * Math.min(1, dt * 4); if (Math.hypot(b.x - P.x, b.z - pz) < 0.22 + P.size * 0.5) { hit(); G.flak.splice(i, 1); } else if (b.t > 6 || Math.abs(b.x) > 32 || b.z > G.z + 20) G.flak.splice(i, 1); }
+    for (let i = G.flak.length - 1; i >= 0; i--) { const b = G.flak[i]; b.t += dt; b.x += b.vx * dt; b.z += (b.vz - G.speed) * dt; b.y += (FLY - b.y) * Math.min(1, dt * 4); if (Math.hypot(b.x - P.x, b.z - pz) < CORE + 0.16) { hit(); G.flak.splice(i, 1); } else if (b.t > 6 || Math.abs(b.x) > 32 || b.z > G.z + 20) G.flak.splice(i, 1); }
     for (let i = G.drops.length - 1; i >= 0; i--) {
       const d = G.drops[i]; d.t += dt; let gone = d.z > G.z + 22;
       if (d.kind !== 'wreck') { d.z += (3 - G.speed) * dt; d.m.position.set(d.x, FLY, d.z); d.m.rotation.set(0.3, d.t * 2.5, 0); d.m.scale.setScalar(1 + Math.sin(d.t * 6) * 0.08); if (Math.hypot(d.x - P.x, d.z - pz) < 1.1 + P.size) { gone = true; sound.power(); if (d.kind === 'bomb') { if (G.bombs >= MAX_BOMBS) points(2000); else if (!G.attract) { G.bombs++; hud.flash('Extra bomb'); } } else if (G.power < 5) { setPower(G.power + 1); if (!G.attract) hud.flash(['', '', 'Triple cannon', 'Quad cannon', 'Spread cannon', 'Full battery'][G.power]); } else points(2000); for (let k = 0; k < 24; k++) fx.add(P.x, FLY, pz, Math.cos(k / 3.82) * 7, 1, Math.sin(k / 3.82) * 7, { color: [0.6, 6, 5], add: 1, size: 0.3, grow: 0.3, life: 0.45, drag: 3 }); } }
@@ -232,5 +304,6 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   reset(true);
   return { G, P, tick, reset, dropBomb, setPower, boss, place: () => { place(shotMesh, G.shots, true); place(flakMesh, G.flak); },
     /** Jump ahead, for testing: 0..1 of the stage. */
-    skip(to) { G.z = G.goal + LEVEL * (1 - to); P.pz = G.z + P.dz; for (const f of [...G.foes]) remove(f); } };
+    skip(to) { G.z = G.goal + LEVEL * (1 - to); P.pz = G.z + P.dz; for (const f of [...G.foes]) remove(f); G.si = STAGE.findIndex(([d]) => d > LEVEL * to); if (G.si < 0) G.si = STAGE.length; },
+    mult, STAGE };
 }

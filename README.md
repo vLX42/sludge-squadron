@@ -25,8 +25,13 @@ Open http://localhost:5195 in a browser with WebGPU (current Chrome, Edge or Saf
 - Shoot down a whole formation, or ground outposts, to get power capsules (formations only count when you shoot them, not when you bomb them). Each one adds cannons and makes the ship bigger, up to five levels.
 - You start with two bombs and can hold five. Red pick-ups from pumps and barges give one more, and so does beating a boss. A bomb hurts the boss but does not kill it outright.
 - Any hit costs one cannon level. With no extra cannons left it costs a life.
+- Only the glowing core in the middle of the ship can be hit, and it stays the same size however big the ship gets. The ship moves at one speed in every direction and stops the moment you let go.
+- A bomb dropped in the instant you are hit still saves you. Losing a ship clears every shot on screen.
 - Trees count as a hit too.
-- The boss: take out the six tentacle tips, then shoot the eye while it is open.
+- Each stage is the same every time, so it can be learned. Enemy shots are pink and come in set shapes: flyers fire short rows at you, turrets rows of three, rafts rings that block space, barges three-way fans. Nothing fires from off screen, from behind you, or point blank from the ground.
+- Quick kills build a chain that multiplies points, up to x8. Being hit resets it, bomb kills do not count. Extra ship at 40,000 points and then every 80,000.
+- After the boss you get a report with up to three medals: 70% destroyed, 90% destroyed, no ship lost. Bombs you saved pay a bonus.
+- The boss: take out the six tentacle tips, then shoot the eye while it is open. She burns more the more she is hurt, and near the end smoke drifts over the eye.
 
 ## The water
 
