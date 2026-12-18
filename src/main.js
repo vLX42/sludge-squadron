@@ -118,7 +118,7 @@ function setQuality(n) {
   pipeline.outputNode = looks[q.bloom]; pipeline.needsUpdate = true;
   slow = 0; load = 0; calm = performance.now() + 2500;               // the switch itself costs a few frames: do not count those
 }
-setQuality(pinned >= 0 ? pinned : guess);
+setQuality(pinned >= 0 ? pinned : guess); calm += 3500;                // and the first seconds go to building shaders
 
 function frame(now) {
   if (now - last < 14) return;                                        // 60 fps is enough, and half the heat of 120
@@ -140,7 +140,7 @@ function frame(now) {
   land.offset.value.set(0, Math.round(z / 0.4) * 0.4 - 4); land.update(z - 4);
   water.u.offset.value.set(Math.round(G.x / 0.3) * 0.3, Math.round(z / 0.3) * 0.3 - 4);
   sim.waves(renderer); pipeline.render();
-  if (!timing) { timing = true; renderer.backend.device.queue.onSubmittedWorkDone().then(() => { load += (performance.now() - began - load) * 0.15; timing = false; }); }
+  if (!timing) { timing = true; renderer.backend.device.queue.onSubmittedWorkDone().then(() => { const t = performance.now(); if (t > calm) load += (t - began - load) * 0.15; timing = false; }); }
 
   // Each time through the river has its own tune, and so has each monster. J steps through all of them by hand.
   sound.music(G.attract ? (G.lives > 0 ? 'title' : 'gameover') : G.boss?.gone ? 'victory' : jukebox ?? (G.boss ? G.tune || 'boss' : level.music[(G.level - 1) % level.music.length]));
