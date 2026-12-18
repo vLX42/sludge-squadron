@@ -29,7 +29,7 @@ Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 42, bottom: -42, n
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xbcd6e6, 0x3a4426, 1.15));
 
 const noiseTex = makeNoiseTexture(), heightTex = makeHeightTexture();
-const sim = createSimulation(heightTex), land = createLand({ heightTex, noiseTex });
+const sim = createSimulation(heightTex), land = createLand({ heightTex, noiseTex, sim, sunDir });
 const water = createWater({ sim, heightTex, noiseTex, sunDir, sunColor }), fx = createParticles(noiseTex, 1400), sound = createSound();
 scene.add(land.group, water.mesh, fx.mesh);
 

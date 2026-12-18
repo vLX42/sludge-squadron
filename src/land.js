@@ -1,26 +1,25 @@
 // River bed, banks, rocks and trees. Anything under water gets caustics here.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, vec2, vec3, float, uniform, texture, positionLocal, positionWorld, normalize, mix, smoothstep, min, exp, pow,
+  Fn, vec2, vec3, uniform, texture, positionLocal, positionWorld, normalize, mix, smoothstep,
   time, transformNormalToView, instanceIndex, sin, attribute, normalLocal, hash,
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LENGTH, HALF, heightAt, built, SITES, DAMS } from './river.js';
 import { padModel, damModel } from './models.js';
 import { mod } from './noise.js';
+import { createCaustics } from './caustics.js';
+import pebbles from './assets/pebbles.webp';
 
 const CHUNK = 40;
 
-export function createLand({ heightTex, noiseTex }) {
+export function createLand({ heightTex, noiseTex, sim, sunDir }) {
   const group = new THREE.Group(), offset = uniform(new THREE.Vector2()), blight = uniform(0);
   const hUV = (p) => vec2(p.x.add(HALF).div(2 * HALF), p.y.div(LENGTH));
 
-  const caustics = Fn(([p, depth]) => {
-    const w = texture(noiseTex, p.div(19).add(time.mul(0.011))).x.sub(0.5).mul(0.12);
-    const a = texture(noiseTex, p.div(21).add(w).add(vec2(time.mul(0.013), time.mul(0.009)))).z;
-    const b = texture(noiseTex, p.div(17.3).sub(w).sub(vec2(time.mul(0.010), time.mul(-0.014)))).z;
-    return pow(min(a, b), 1.4).mul(2.3).mul(smoothstep(0.02, 0.5, depth)).mul(exp(depth.mul(-0.38)));
-  });
+  const focus = createCaustics({ sim, sunDir }), caustics = (p, depth) => focus(p, depth).mul(1.15);
+  const stones = new THREE.TextureLoader().load(pebbles);
+  stones.wrapS = stones.wrapT = THREE.RepeatWrapping; stones.colorSpace = THREE.SRGBColorSpace; stones.anisotropy = 4;
 
   // Ground
   const geo = new THREE.PlaneGeometry(100, 84, 250, 210).rotateX(-Math.PI / 2);
@@ -40,14 +39,17 @@ export function createLand({ heightTex, noiseTex }) {
     const n1 = texture(noiseTex, p.div(31)).x, n2 = texture(noiseTex, p.div(6.5)).w, n3 = texture(noiseTex, p.div(13)).x;
     const algae = mix(vec3(0.21, 0.18, 0.07), vec3(0.10, 0.135, 0.045), smoothstep(0.35, 0.65, n1));
     const mud = mix(vec3(0.36, 0.26, 0.12), vec3(0.22, 0.16, 0.08), n2);
-    const stones = smoothstep(0.4, 0.8, texture(noiseTex, p.div(11)).w.mul(0.6).add(texture(noiseTex, p.div(23.7)).w.mul(0.4))).mul(0.2);
-    const bottom = mix(mud, algae, smoothstep(0.3, 0.62, n3.add(y.mul(-0.06)))).add(stones.mul(vec3(0.8, 0.75, 0.6)));
+    // River stones at two sizes, turned against each other so the picture does not visibly repeat
+    const turned = vec2(p.x.mul(0.8).sub(p.y.mul(0.6)), p.x.mul(0.6).add(p.y.mul(0.8)));
+    const gravel = mix(texture(stones, p.div(6.3)).rgb, texture(stones, turned.div(9.1)).rgb, smoothstep(0.42, 0.58, n1)).toVar();
+    const silt = mix(mud, algae, smoothstep(0.3, 0.62, n3.add(y.mul(-0.06))));
+    const bottom = mix(gravel.mul(1.5), silt.mul(gravel.mul(3).add(0.45)), smoothstep(0.38, 0.62, n3.mul(0.6).add(n2.mul(0.4))).mul(0.75));
     const beach = mix(vec3(0.46, 0.38, 0.25), vec3(0.34, 0.28, 0.17), n2);
     const grass = mix(vec3(0.055, 0.09, 0.025), vec3(0.15, 0.16, 0.055), smoothstep(0.35, 0.65, n2.mul(0.5).add(n1.mul(0.5)))).mul(mix(vec3(1), vec3(1.15, 0.72, 0.6), blight));
     const col = mix(bottom, beach, smoothstep(-0.5, 0.05, y)).toVar();
     col.assign(mix(col, col.mul(0.5), smoothstep(0.22, 0.08, y).mul(smoothstep(-0.1, 0.05, y))));   // wet edge
     col.assign(mix(col, grass, smoothstep(0.3, 0.85, y.add(n3.sub(0.5).mul(1.2)))));
-    return col.mul(caustics(p, y.negate()).add(1));
+    return col.mul(caustics(p, y.negate()));
   })();
   const ground = new THREE.Mesh(geo, mat);
   ground.frustumCulled = false; ground.receiveShadow = true; group.add(ground);
@@ -103,7 +105,7 @@ export function createLand({ heightTex, noiseTex }) {
     const c = mix(vec3(0.2, 0.19, 0.17), vec3(0.42, 0.4, 0.35), n);
     const mossy = mix(c, vec3(0.12, 0.17, 0.05), smoothstep(0.5, 0.66, m));
     const wet = mix(mossy.mul(0.42), mossy, smoothstep(0.05, 0.4, p.y));
-    return wet.mul(caustics(p.xz, p.y.negate()).add(1));
+    return wet.mul(caustics(p.xz, p.y.negate()));
   })();
 
   // Scatter per chunk
