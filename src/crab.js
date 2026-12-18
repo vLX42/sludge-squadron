@@ -2,29 +2,32 @@
 // a hatch on its back that throws out small crabs, and the same eye as every other boss.
 // Built from plain shapes so that its paint follows the colours of the level.
 import * as THREE from 'three/webgpu';
-import { Fn, vec3, positionLocal, fract, abs, smoothstep, mix, sin, time } from 'three/tsl';
+import { vec3, float, positionLocal, fract, abs, smoothstep, mix, sin, time } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { weather } from './wear.js';
 
 /** A claw finger seen from above: a horn that curves in towards the other one. side 1 curves to -x. */
 function finger(side, len) {
   const pts = [[0.2, 0], [0.95, 0], [1.08, 1.3], [0.78, 2.5], [0.28, 3.3], [0.04, 3.5], [0.2, 2.5], [0.34, 1.3]].map(([x, z]) => new THREE.Vector2(x * side, z * len));
   return new THREE.ExtrudeGeometry(new THREE.Shape(side > 0 ? pts : pts.reverse()), { depth: 0.7, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.1, bevelSegments: 1 }).rotateX(Math.PI / 2).translate(0, 0.35, 0);
 }
-const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+// Every block has its corners rounded off, so nothing reads as a plain box
+const box = (w, h, d, x = 0, y = 0, z = 0) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.22).translate(x, y, z);
 const merge = (list) => mergeGeometries(list.map((g) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; }));
 
-export function createCrab({ tint, steel, hurt, armHurt }) {
+export function createCrab({ tint, hurt, armHurt }) {
   // Paint with panel lines, dark trim, running lights, warning stripes
   const flash = (u) => vec3(1.2, 0.5, 0.2).mul(u);
-  const shell = new THREE.MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0.5, flatShading: true });
-  shell.colorNode = Fn(() => { const g = abs(fract(positionLocal.xz.div(1.7)).sub(0.5)).mul(2); return tint.skin.mul(mix(0.4, 1, smoothstep(0.985, 0.9, g.x.max(g.y)))); })(); shell.emissiveNode = flash(hurt);
-  const claw = new THREE.MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0.5, flatShading: true }); claw.colorNode = tint.skin; claw.emissiveNode = flash(armHurt);
-  const trim = new THREE.MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0.4, flatShading: true }); trim.colorNode = tint.slime; trim.emissiveNode = flash(hurt);
+  // An old dredger: the paint is chipped and rusting, the plates have seams you can see the light catch in
+  const seam = (() => { const g = abs(fract(positionLocal.xz.div(1.7)).sub(0.5)).mul(2); return smoothstep(0.9, 0.985, g.x.max(g.y)); })();
+  const worn = (paint, rough, metal, glow, extra = {}) => { const m = weather(new THREE.MeshStandardNodeMaterial(), { paint, rough: float(rough), metal: float(metal), size: 1.5, ...extra }); m.emissiveNode = flash(glow); return m; };
+  const shell = worn(tint.skin.mul(mix(1, 0.45, seam)), 0.42, 0.5, hurt, { groove: seam.mul(-1.4), rust: 1.1 });
+  const claw = worn(tint.skin, 0.42, 0.5, armHurt), trim = worn(tint.slime, 0.6, 0.4, hurt), iron = worn(tint.armour, 0.4, 0.55, hurt, { rust: 1.15 });
   const lamp = new THREE.MeshBasicNodeMaterial(); lamp.colorNode = tint.glow.mul(sin(time.mul(5)).mul(0.8).add(3.2));
   const muzzle = new THREE.MeshBasicNodeMaterial(); muzzle.colorNode = mix(tint.rim.mul(4), tint.eye.mul(3.6), sin(time.mul(6)).mul(0.5).add(0.5));
   const lens = new THREE.MeshBasicNodeMaterial(); lens.colorNode = tint.eye.mul(4);
-  const stripes = new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.2 });
-  stripes.colorNode = mix(vec3(0.02, 0.02, 0.024), vec3(0.87, 0.44, 0.012), smoothstep(0.46, 0.54, abs(fract(positionLocal.x.add(positionLocal.z).add(positionLocal.y).div(0.7)).sub(0.5)).mul(2)));
+  const stripes = worn(mix(vec3(0.02, 0.02, 0.024), vec3(0.87, 0.44, 0.012), smoothstep(0.46, 0.54, abs(fract(positionLocal.x.add(positionLocal.z).add(positionLocal.y).div(0.7)).sub(0.5)).mul(2))), 0.55, 0.2, hurt);
   const add = (parent, geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadow; parent.add(m); return m; };
 
   // The shell: a low dome with a hard rim, wider than it is long
@@ -38,7 +41,7 @@ export function createCrab({ tint, steel, hurt, armHurt }) {
   }
   plates.push(box(3.4, 0.95, 0.5, 0, -0.15, 2.72), new THREE.TorusGeometry(1.72, 0.3, 6, 18).rotateX(Math.PI / 2 - 0.36).translate(0, 1.72, 1.63));
   add(group, merge(plates), trim);
-  add(group, merge([-1, 1].map((s) => new THREE.CylinderGeometry(0.36, 0.4, 1.9, 10).rotateX(-0.5).translate(s * 2.7, 2.6, -2.55))), steel);
+  add(group, merge([-1, 1].map((s) => new THREE.CylinderGeometry(0.36, 0.4, 1.9, 10).rotateX(-0.5).translate(s * 2.7, 2.6, -2.55))), iron);
   add(group, merge([box(2.9, 0.2, 0.3, 0, 2.2, -0.55), box(2.9, 0.2, 0.3, 0, 1.95, -2.5), box(0.3, 0.2, 2.1, -1.45, 2.1, -1.5), box(0.3, 0.2, 2.1, 1.45, 2.1, -1.5)]), stripes);
   const lights = [box(2.2, 0.08, 1.5, 0, 1.92, -1.5), box(0.5, 0.26, 0.12, -1, -0.1, 3), box(0.5, 0.26, 0.12, 1, -0.1, 3)];
   for (let i = 0; i < 12; i++) { const a = (i + 0.5) * (Math.PI / 6); if (Math.abs(Math.sin(a)) > 0.3) lights.push(box(0.36, 0.2, 0.36, Math.sin(a) * 6.55, -0.1, Math.cos(a) * 4.26)); }
@@ -51,7 +54,7 @@ export function createCrab({ tint, steel, hurt, armHurt }) {
   const shin = merge([new THREE.CylinderGeometry(0.1, 0.42, 4.3, 6).rotateZ(-Math.PI / 2).translate(2.15, 0, 0)]), knee = new THREE.CylinderGeometry(0.4, 0.4, 0.74, 8).rotateX(Math.PI / 2);
   const legs = [];
   for (const s of [-1, 1]) [[-2.3, 0.6], [-0.85, 0.22], [0.6, -0.16], [1.95, -0.52]].forEach(([z, yaw], i) => {
-    const hip = new THREE.Group(), lift = new THREE.Group(), bend = new THREE.Group(); hip.position.set(s * (5.9 - Math.abs(z - 0.2) * 0.42), 0.05, z); group.add(hip); hip.add(lift); add(lift, thigh, steel); bend.position.x = 3; lift.add(bend); add(bend, shin, shell); add(bend, knee, trim);
+    const hip = new THREE.Group(), lift = new THREE.Group(), bend = new THREE.Group(); hip.position.set(s * (5.9 - Math.abs(z - 0.2) * 0.42), 0.05, z); group.add(hip); hip.add(lift); add(lift, thigh, iron); bend.position.x = 3; lift.add(bend); add(bend, shin, shell); add(bend, knee, trim);
     legs.push({ hip, lift, bend, yaw: s > 0 ? yaw : Math.PI - yaw, phase: i * 1.7 + (s > 0 ? 0 : Math.PI) });
   });
 
@@ -59,7 +62,7 @@ export function createCrab({ tint, steel, hurt, armHurt }) {
   const upper = merge([box(0.9, 0.8, 3.2, 0, 0, 1.6), new THREE.SphereGeometry(0.75, 8, 6)]), band = box(2.1, 1.25, 0.55, 0, 0, 0.2), gun = new THREE.SphereGeometry(0.34, 12, 8).translate(0, 0, 2.45);
   const claws = [-1, 1].map((s) => {
     const shoulder = new THREE.Group(), elbow = new THREE.Group(), thumb = new THREE.Group(), tip = new THREE.Object3D(); shoulder.position.set(s * 4.9, 0.25, 2.5); group.add(shoulder);
-    add(shoulder, upper, steel); elbow.position.z = 3.2; shoulder.add(elbow); add(elbow, new THREE.SphereGeometry(0.7, 8, 6), trim);
+    add(shoulder, upper, iron); elbow.position.z = 3.2; shoulder.add(elbow); add(elbow, new THREE.SphereGeometry(0.7, 8, 6), trim);
     add(elbow, merge([box(1.9, 1.1, 2.2, 0, 0, 1.2), finger(s, 1).translate(s * 0.05, 0, 2.1)]), claw); add(elbow, band, stripes); add(elbow, gun, muzzle, false);
     thumb.position.set(-s * 0.75, 0, 2.1); elbow.add(thumb); add(thumb, finger(-s, 0.86).translate(s * 0.55, 0, 0), claw); tip.position.z = 2.9; elbow.add(tip);
     return { s, shoulder, elbow, thumb, tip };
@@ -82,7 +85,7 @@ export function createCrab({ tint, steel, hurt, armHurt }) {
     hatch: new THREE.Vector3(0, 2.4, -1.5),
     launch() { launched = 0; },
     /** One small crab, in the colours of the big one. */
-    drone() { const g = new THREE.Group(); add(g, tiny.shell, shell); add(g, tiny.legs, steel); add(g, tiny.claws, claw); add(g, tiny.lamps, lens, false); return g; },
+    drone() { const g = new THREE.Group(); add(g, tiny.shell, shell); add(g, tiny.legs, iron); add(g, tiny.claws, claw); add(g, tiny.lamps, lens, false); return g; },
     /** Walk, snap the claws, work the hatch. arms are the two claws as the game knows them; root is what the tips are measured from. */
     pose(t, dt, arms, root) {
       launched += dt; open += ((launched < 0.9 ? 1 : 0) - open) * Math.min(1, dt * 7); doors.forEach((d) => { d.rotation.z = -d.userData.s * open * 1.9; });

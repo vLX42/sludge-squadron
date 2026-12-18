@@ -1,7 +1,7 @@
 // The level editor: draw the river, put things on it, pick and tune the end monster, then fly it.
 // The map is drawn with the game's own terrain code, so what is on screen here is what gets flown.
 import { makeTerrain, STEP, PAD, DAM } from './terrain.js';
-import { WAVES, SITES, ATTACKS, RIGS, BOSSES, WATERS, MIN_LENGTH, MAX_LENGTH, store, tidy, defaultLevel, blankLevel, clone, armAngles } from './level.js';
+import { WAVES, SITES, ATTACKS, RIGS, BOSSES, WATERS, TUNES, MIN_LENGTH, MAX_LENGTH, store, tidy, defaultLevel, blankLevel, clone, armAngles } from './level.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
@@ -252,6 +252,7 @@ function levelPanel() {
     range('Coast roughness', 0, 1.5, 0.05, L, 'rough', pct, rebuild), range('Sandbars', 0, 1.5, 0.05, L, 'sandbars', pct, rebuild), note('Roughness 0% makes the shore exactly the line you drew. Sandbars are small islands the river makes by itself.'),
     el('label', { className: 'row' }, el('span', { textContent: 'Coast brush' }), (() => { const i = el('input', { type: 'range', min: 4, max: 40, step: 1, value: brush }); i.oninput = () => { brush = +i.value; i.nextSibling.textContent = brush; }; return i; })(), el('output', { textContent: brush })),
     h2('Water'), ...['First time through', 'Second time', 'Third time'].map((t, i) => el('label', { className: 'row2' }, el('span', { textContent: t }), pickFrom(WATERS.map((v) => [v, v]), L.waters[i], (v) => { L.waters[i] = v; commit(); }))), note('When the monster is dead the same river comes round again, harder, in the next water.'),
+    h2('Music'), ...['First time through', 'Second time', 'Third time'].map((t, i) => el('label', { className: 'row2' }, el('span', { textContent: t }), pickFrom(Object.entries(TUNES), L.music[i], (v) => { L.music[i] = v; commit(); }))), note('The monster brings its own tune: pick it under End monster. In the game, J steps through all the tunes.'),
     h2('On this river'), note(`${L.waves.length} waves, ${L.sites.filter((q) => q.kind === 'turret').length} cannons, ${L.sites.filter((q) => q.kind === 'pump').length} pumps, ${L.bridges.length} bridges, ${L.isles.length} drawn islands. End monster: ${L.boss.name}.`),
     note('The dashed lines down the sides are as far as the ship can fly. Dark green is forest: flying into trees costs a cannon.'));
 }
@@ -274,6 +275,7 @@ function bossPanel() {
   box.append(h2('Pick a monster'), cards, note('Picking one replaces every setting below. Undo brings yours back.'),
     h2('This monster'), face, el('label', { className: 'row2' }, el('span', { textContent: 'Name' }), name),
     el('label', { className: 'row2' }, el('span', { textContent: 'Body' }), pickFrom(Object.entries(RIGS).map(([k, v]) => [k, v.name]), b.type, (v) => { b.type = v; if (RIGS[v].crab) b.arms = Math.min(2, b.arms); commit(); bossPanel(); post(); redraw(); })),
+    el('label', { className: 'row2' }, el('span', { textContent: 'Fight music' }), pickFrom(Object.entries(TUNES), b.music, (v) => { b.music = v; commit(); post(); })),
     ...SLIDERS.filter(([key]) => !(machine && key === 'spikes')).map(([key, label, min, max, st, fmt]) => range(machine && WORDS[key] ? WORDS[key] : label, min, machine && key === 'arms' ? 2 : max, st, b, key, fmt, () => { post(); redraw(); })),
     machine ? null : el('label', { className: 'check' }, el('input', { type: 'checkbox', checked: b.junk, onchange: (e) => { b.junk = e.target.checked; commit(); post(); redraw(); } }), 'Swallowed factory parts, with smoking chimneys'),
     note('She can only be hurt in the eye, and only while it is open. With the arms or claws shot off it stays open most of the time. Smoke over the eye builds as she is hurt, so the last hits have to be found.'),

@@ -5,6 +5,9 @@
 import { makeTerrain, STEP } from './terrain.js';
 
 export const VERSION = 1, MIN_LENGTH = 400, MAX_LENGTH = 1600, WATERS = ['Super blue', 'Coral sea', 'Cold steel', 'Green basin'];
+/** The tunes in public/music that can play over a river or a fight. They are written in music/songs.mjs. */
+export const TUNES = { stage: 'River Raid (metal)', boss: 'Sludge Mother (metal)', rave: 'Toxic Rave (breakbeat, hoover)', outfall: 'Outfall Riot (guitar and breaks)', barge: 'Bomb the Barge (hip house)', acid: 'Acid Drain (303 acid)', title: 'Sludge Squadron (title)' };
+const MUSIC = ['stage', 'rave', 'outfall'];
 /** What can be put on the map. Air waves fly a set path, the rest float where the water is deep enough. */
 export const WAVES = {
   ribs: { name: 'Rib swarm', note: 'Six small flyers in a weaving line. They do not shoot.' },
@@ -44,27 +47,27 @@ const at = (kind, every, n, speed) => ({ kind, every, n, speed });
 /** The end monsters to pick from. Everything in them can be changed in the editor. */
 export const BOSSES = {
   mother: {
-    type: 'mother', name: 'Sludge Mother', hp: 200, armHp: 16, arms: 6, size: 1, spikes: 0, junk: true, eye: 0.24, sway: 1, fire: 1, smoke: 1, veil: 1,
+    type: 'mother', music: 'boss', name: 'Sludge Mother', hp: 200, armHp: 16, arms: 6, size: 1, spikes: 0, junk: true, eye: 0.24, sway: 1, fire: 1, smoke: 1, veil: 1,
     colors: { skin: '#211c28', slime: '#616b2b', glow: '#a1cc40', eye: '#deff4a', rim: '#ff8521', armour: '#4a5058' },
     phases: [{ below: 1, turns: false, hold: 5, attacks: [at('aimed', 1.5, 2, 10.5), at('ring', 1.6, 11, 7.5)] }, { below: 0.4, turns: false, hold: 5, attacks: [at('aimed', 1.1, 2, 10.5), at('ring', 0.95, 15, 7.5)] }],
   },
   kraken: {
-    type: 'kraken', name: 'Bilge Kraken', hp: 260, armHp: 10, arms: 8, size: 1.05, spikes: 0, junk: false, eye: 0.3, sway: 1.3, fire: 0.6, smoke: 0.5, veil: 0.6,
+    type: 'kraken', music: 'acid', name: 'Bilge Kraken', hp: 260, armHp: 10, arms: 8, size: 1.05, spikes: 0, junk: false, eye: 0.3, sway: 1.3, fire: 0.6, smoke: 0.5, veil: 0.6,
     colors: { skin: '#0d2226', slime: '#1f6f6a', glow: '#35e0c8', eye: '#fff06a', rim: '#ff4a2e', armour: '#2b3138' },
     phases: [{ below: 1, turns: true, hold: 6, attacks: [at('spiral', 0.13, 2, 7), at('aimed', 0.9, 3, 10)] }, { below: 0.5, turns: false, hold: 5, attacks: [at('spiral', 0.14, 3, 7), at('sweep', 0.12, 1, 9)] }],
   },
   furnace: {
-    type: 'furnace', name: 'Slag Furnace', hp: 320, armHp: 24, arms: 2, size: 1, spikes: 0, junk: true, eye: 0.34, sway: 0.4, fire: 2, smoke: 1.6, veil: 1.5,
+    type: 'furnace', music: 'outfall', name: 'Slag Furnace', hp: 320, armHp: 24, arms: 2, size: 1, spikes: 0, junk: true, eye: 0.34, sway: 0.4, fire: 2, smoke: 1.6, veil: 1.5,
     colors: { skin: '#2a1a12', slime: '#8a3d16', glow: '#ff8a1e', eye: '#ffd23a', rim: '#ff3b12', armour: '#5b5148' },
     phases: [{ below: 1, turns: false, hold: 5, attacks: [at('wall', 1.9, 1, 5.5), at('shotgun', 2.6, 9, 8.5)] }, { below: 0.4, turns: true, hold: 5, attacks: [at('wall', 1.3, 1, 6.5), at('spokes', 0.14, 9, 9)] }],
   },
   urchin: {
-    type: 'urchin', name: 'Tar Urchin', hp: 180, armHp: 12, arms: 4, size: 0.85, spikes: 12, junk: false, eye: 0.36, sway: 1.8, fire: 0.8, smoke: 0.8, veil: 0.8,
+    type: 'urchin', music: 'barge', name: 'Tar Urchin', hp: 180, armHp: 12, arms: 4, size: 0.85, spikes: 12, junk: false, eye: 0.36, sway: 1.8, fire: 0.8, smoke: 0.8, veil: 0.8,
     colors: { skin: '#15171a', slime: '#3b4046', glow: '#f2b01e', eye: '#ff6a1e', rim: '#ffe27a', armour: '#c9c2ae' },
     phases: [{ below: 1, turns: true, hold: 5, attacks: [at('spokes', 0.14, 8, 9), at('ring', 1.2, 13, 7)] }, { below: 0.45, turns: false, hold: 5, attacks: [at('spokes', 0.16, 6, 9), at('sweep', 0.11, 2, 8.5)] }],
   },
   crab: {
-    type: 'crab', name: 'Dredger Crab', hp: 280, armHp: 30, arms: 2, size: 1, spikes: 0, junk: false, eye: 0.3, sway: 1.6, fire: 1, smoke: 1.2, veil: 0.8,
+    type: 'crab', music: 'rave', name: 'Dredger Crab', hp: 280, armHp: 30, arms: 2, size: 1, spikes: 0, junk: false, eye: 0.3, sway: 1.6, fire: 1, smoke: 1.2, veil: 0.8,
     colors: { skin: '#d98a1a', slime: '#262b31', glow: '#ff5a1e', eye: '#ff3020', rim: '#ffc21e', armour: '#6b747e' },
     phases: [{ below: 1, turns: false, hold: 5, attacks: [at('crabs', 3.5, 2, 7.5), at('aimed', 1.4, 3, 10)] }, { below: 0.5, turns: true, hold: 5, attacks: [at('crabs', 2.2, 3, 8.5), at('shotgun', 1.8, 9, 8.5), at('wall', 1.6, 1, 6)] }],
   },
@@ -78,7 +81,7 @@ export function defaultLevel() {
   const lake = (z) => { const t = Math.min(1, Math.max(0, (Math.abs(z - Math.round(z / OLD) * OLD) - 62) / (34 - 62))); return t * t * (3 - 2 * t); };
   const cen = (z) => { const a = (z / OLD) * TAU; return (5.5 * Math.sin(a * 2 + 0.4) + 3 * Math.sin(a * 5 + 2)) * (1 - lake(z)); };
   const wid = (z) => { const a = (z / OLD) * TAU; return 19 + (3.5 * Math.sin(a * 3 + 1) + 2 * Math.sin(a * 7)) * (1 - lake(z)) + 4 * lake(z); };
-  const level = { version: VERSION, name: 'Sludge River', length: L, waters: ['Super blue', 'Coral sea', 'Cold steel'], rough: 1, sandbars: 1, left: [], right: [], isles: [], sites: [], bridges: [], waves: [], boss: clone(BOSSES.mother) };
+  const level = { version: VERSION, name: 'Sludge River', length: L, waters: ['Super blue', 'Coral sea', 'Cold steel'], music: [...MUSIC], rough: 1, sandbars: 1, left: [], right: [], isles: [], sites: [], bridges: [], waves: [], boss: clone(BOSSES.mother) };
   for (let s = 0; s < L; s += STEP) { level.left.push(r1(cen(L - s) - wid(L - s))); level.right.push(r1(cen(L - s) + wid(L - s))); }
   const dams = [132, 268];
   for (const lap of [0, OLD]) {
@@ -106,7 +109,7 @@ export function defaultLevel() {
 /** An empty stretch of river to start drawing on. */
 export function blankLevel(length = 600, name = 'New river') {
   const n = length / STEP;
-  return { version: VERSION, name, length, waters: ['Super blue', 'Coral sea', 'Cold steel'], rough: 0.35, sandbars: 0, left: Array(n).fill(-17), right: Array(n).fill(17), isles: [], sites: [], bridges: [], waves: [], boss: clone(BOSSES.mother) };
+  return { version: VERSION, name, length, waters: ['Super blue', 'Coral sea', 'Cold steel'], music: [...MUSIC], rough: 0.35, sandbars: 0, left: Array(n).fill(-17), right: Array(n).fill(17), isles: [], sites: [], bridges: [], waves: [], boss: clone(BOSSES.mother) };
 }
 
 /** Make any saved or imported level safe to play: missing parts are filled in, numbers are kept in range. */
@@ -116,6 +119,7 @@ export function tidy(raw) {
   l.length = clamp(Math.round(l.length / 200) * 200, MIN_LENGTH, MAX_LENGTH);
   l.rough = clamp(l.rough, 0, 1.5); l.sandbars = clamp(l.sandbars, 0, 1.5);
   l.waters = [0, 1, 2].map((i) => (WATERS.includes(l.waters?.[i]) ? l.waters[i] : base.waters[i]));
+  l.music = [0, 1, 2].map((i) => (TUNES[l.music?.[i]] ? l.music[i] : MUSIC[i]));
   const n = l.length / STEP;
   for (const [key, fill] of [['left', -17], ['right', 17]]) { const a = Array.isArray(l[key]) ? l[key] : []; l[key] = Array.from({ length: n }, (_, i) => r1(clamp(a[i] ?? a[a.length - 1] ?? fill, -40, 40))); }
   for (let i = 0; i < n; i++) if (l.right[i] - l.left[i] < 8) { const c = (l.left[i] + l.right[i]) / 2; l.left[i] = r1(c - 4); l.right[i] = r1(c + 4); }
@@ -129,7 +133,7 @@ export function tidy(raw) {
 }
 export function tidyBoss(raw) {
   const type = RIGS[raw?.type] ? raw.type : 'mother', base = BOSSES[type], b = { ...clone(base), ...(raw || {}), type };
-  b.name = String(b.name || base.name).slice(0, 30);
+  b.name = String(b.name || base.name).slice(0, 30); if (!TUNES[b.music]) b.music = base.music;
   b.hp = Math.round(clamp(b.hp, 10, 2000)); b.armHp = Math.round(clamp(b.armHp, 1, 200)); b.arms = Math.round(clamp(b.arms, 0, RIGS[type].crab ? 2 : 8)); b.spikes = Math.round(clamp(b.spikes, 0, 16));
   b.size = clamp(b.size, 0.6, 1.4); b.eye = clamp(b.eye, 0.08, 1); b.sway = clamp(b.sway, 0, 2.4); b.junk = !!b.junk;
   for (const k of ['fire', 'smoke', 'veil']) b[k] = clamp(b[k], 0, 2.5);

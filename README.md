@@ -21,6 +21,7 @@ Open http://localhost:5195 in a browser with WebGPU (current Chrome, Edge or Saf
 | Space | Start, shoot |
 | B | Big bomb: clears the screen |
 | N | Music on or off |
+| J | Next tune |
 | M | Mute everything |
 | H | Hide the bottom bar |
 
@@ -51,13 +52,16 @@ Press L on the title screen, or open http://localhost:5195/editor.html.
 - `water.js`: bends the picture of the river bed, absorbs light with depth, then adds sky, sun glitter, foam and the rainbow film on the oil. `taint` (0 to 1) drives the pollution.
 - `caustics.js`: sunlight on the river bed, bent by the same waves you see on the surface, so wakes and bomb blasts throw moving light on the stones. Adapted from Sierra Water by Rehan (see `CREDITS.md`).
 - `models.js` and `models/build.py`: ships, guns, boats and pick-ups are modelled in Blender by a script (`npm run models`), which writes `src/assets/models.glb` and `models/sludge.blend`. Each model is one mesh with its paint, baked crease shadow, roughness, metalness and glow stored per corner, so it draws in one call.
+- `wear.js`: rust, chipped paint, scuffs and a shallow bump for enemy hardware, the bases and the robot crab, all from the one noise texture. Your own ship stays clean.
 - `river.js`: the height field of the level being played. The world loops once per level, and the boss lake sits where it closes.
 
 ## The music
 
 Original tunes in `public/music`, saved as real 8-channel `.mod` files, so they open in MilkyTracker or OpenMPT. Browsers only allow sound after a click or key press.
 
-- `music/songs.mjs`: the tunes, written as note patterns. Change something and run `npm run music`.
+Two metal tunes (River Raid, Sludge Mother) and four rave and breakbeat ones: Toxic Rave (amen break, hoover, chord stabs), Outfall Riot (guitar riff over breaks, squealing 303), Bomb the Barge (hip house with orchestra hits and slap bass) and Acid Drain (four on the floor, two 303s). Each time through the river has its own tune and each monster brings one; both are picked in the level editor. J steps through all of them while you play.
+
+- `music/songs.mjs`: the tunes, written as note patterns. Change something and run `npm run music`. Bass and acid lines take `12!` for an accent and `7~` for a slide.
 - `music/instruments.mjs`: the 8-bit instruments. The chip waves come from two CC0 tunes by congusbongus (see `music/cc0/CREDITS.md`). The distorted guitar, growl bass, blade lead, choir, orchestra hit and drums are made in code.
 - `src/modplayer.js`: a small replayer that works like the Amiga sound chip: 8-bit samples, no interpolation, channels panned left right right left. The chip itself had four channels; trackers like OctaMED mixed eight.
 

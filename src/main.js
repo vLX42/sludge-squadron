@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { pass, vec3, vec4, screenUV, length, smoothstep, mix, luminance, Fn } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { makeNoiseTexture } from './noise.js';
+import { noiseTexture } from './noise.js';
 import { makeHeightTexture, heightAt } from './river.js';
 import { createSimulation } from './simulation.js';
 import { createWater } from './water.js';
@@ -10,7 +10,8 @@ import { createParticles } from './particles.js';
 import { createSound } from './sound.js';
 import { createGame, SCROLL } from './game.js';
 import { loadModels } from './models.js';
-import { level, asked } from './level.js';
+import { level, asked, TUNES } from './level.js';
+let jukebox = null;
 
 const $ = (id) => document.getElementById(id);
 if (!navigator.gpu) { $('fail').hidden = false; throw new Error('WebGPU not available'); }
@@ -30,7 +31,7 @@ const sun = new THREE.DirectionalLight(sunColor, 4.2); sun.castShadow = true; su
 Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 42, bottom: -42, near: 1, far: 140 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xbcd6e6, 0x3a4426, 1.15));
 
-const noiseTex = makeNoiseTexture(), heightTex = makeHeightTexture();
+const noiseTex = noiseTexture(), heightTex = makeHeightTexture();
 const sim = createSimulation(heightTex), land = createLand({ heightTex, noiseTex, sim, sunDir });
 const water = createWater({ sim, heightTex, noiseTex, sunDir, sunColor }), fx = createParticles(noiseTex, 1400), sound = createSound();
 scene.add(land.group, water.mesh, fx.mesh);
@@ -83,7 +84,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
   if (framed && e.code === 'Escape') parent.postMessage({ type: 'sludge-close' }, location.origin);
   if (!framed && G.attract && e.code === 'KeyL') location.href = './editor.html';
-  if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute(); else if (e.code === 'KeyN') { sound.unlock(); hud.flash(sound.toggleMusic() ? 'Music on' : 'Music off'); } else if (e.code === 'KeyB') { if (!e.repeat) game.dropBomb(); }
+  if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute(); else if (e.code === 'KeyN') { sound.unlock(); hud.flash(sound.toggleMusic() ? 'Music on' : 'Music off'); } else if (e.code === 'KeyJ') { if (!e.repeat) { const ids = Object.keys(TUNES), now = jukebox ?? sound.status().wants; jukebox = ids[(ids.indexOf(now) + 1) % ids.length]; sound.unlock(); hud.flash(TUNES[jukebox].replace(/ \(.*/, '')); } } else if (e.code === 'KeyB') { if (!e.repeat) game.dropBomb(); }
   else if (/^(Arrow|Space|Key[WASD])/.test(e.code)) {
     e.preventDefault(); sound.unlock();
     if (G.attract) { if (e.code !== 'Space' || e.repeat) return; begin(); }
@@ -119,7 +120,8 @@ function frame(now) {
   water.u.offset.value.set(Math.round(G.x / 0.3) * 0.3, Math.round(z / 0.3) * 0.3 - 4);
   sim.waves(renderer); pipeline.render();
 
-  sound.music(G.attract ? (G.lives > 0 ? 'title' : 'gameover') : !G.boss ? 'stage' : G.boss.gone ? 'victory' : 'boss');
+  // Each time through the river has its own tune, and so has each monster. J steps through all of them by hand.
+  sound.music(G.attract ? (G.lives > 0 ? 'title' : 'gameover') : G.boss?.gone ? 'victory' : jukebox ?? (G.boss ? G.tune || 'boss' : level.music[(G.level - 1) % level.music.length]));
 
   if (now - shown > 120) {
     shown = now; $('score').textContent = String(G.score).padStart(8, '0'); $('high').textContent = String(G.high).padStart(8, '0');

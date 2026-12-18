@@ -37,4 +37,8 @@ export function makeNoiseTexture(n = 512) {
   return t;
 }
 
+let shared = null;
+/** The one noise texture everything shares. */
+export const noiseTexture = () => (shared ||= makeNoiseTexture());
+
 export { hash, mod, vnoise, fbm };

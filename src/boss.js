@@ -25,7 +25,7 @@ function slime(amount, c, hurt) {
 export const MAX_ARMS = 8, SEG = 30, MAX_SPIKES = 16;
 export function createBoss(models) {
   const root = new THREE.Group(); root.visible = false;
-  const tint = Object.fromEntries(['skin', 'slime', 'glow', 'eye', 'rim'].map((k) => [k, uniform(new THREE.Color())]));
+  const tint = Object.fromEntries(['skin', 'slime', 'glow', 'eye', 'rim', 'armour'].map((k) => [k, uniform(new THREE.Color())]));
   const skin = slime(1.25, tint, uniform(0)), armSkin = slime(0.22, tint, uniform(0));
   const blob = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), skin.m); blob.castShadow = true; root.add(blob);
 
@@ -50,7 +50,7 @@ export function createBoss(models) {
   const spikes = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 2.6, 10).translate(0, 0.9, 0), steel, MAX_SPIKES); spikes.castShadow = true; spikes.frustumCulled = false; root.add(spikes);
 
   // The other kind of body: a machine
-  const crab = createCrab({ tint, steel, hurt: skin.hurt, armHurt: armSkin.hurt }); root.add(crab.group);
+  const crab = createCrab({ tint, hurt: skin.hurt, armHurt: armSkin.hurt }); root.add(crab.group);
 
   const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3();
   let lid = 0, rig = RIGS.mother, size = 1, shapeKey = '';

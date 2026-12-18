@@ -161,12 +161,12 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   const TAU = Math.PI * 2, GAPS = [-12, -4, 4, 12, 4, -4], hard = () => 1 + (G.level - 1) * 0.25;
   function startBoss() {
     const hp = Math.round(cfg.hp * hard());
-    G.phase = 'boss'; G.boss = { t: 0, rise: 0, hp, max: hp, x: 0, z: G.goal - 13, dead: 0, phase: -1, turn: 0, turnT: 0, st: [], spit: 0 };
+    G.phase = 'boss'; G.tune = cfg.music; G.boss = { t: 0, rise: 0, hp, max: hp, x: 0, z: G.goal - 13, dead: 0, phase: -1, turn: 0, turnT: 0, st: [], spit: 0 };
     boss.arms.forEach((a) => { a.hp = Math.round(cfg.armHp * hard()); a.size = 1; }); boss.root.visible = true; say('Warning', cfg.name, 3.5); sound.roar();
   }
   /** Change the boss while the game runs: the editor does this as its sliders move. */
   function setBoss(next, again) {
-    const arms = boss.arms.length; cfg = next; boss.configure(cfg);
+    const arms = boss.arms.length; cfg = next; boss.configure(cfg); if (G.boss) G.tune = cfg.music;
     const b = G.boss; if (!b) return; if (again) { startBoss(); G.boss.rise = 1; return; }
     const f = b.hp / b.max; b.max = Math.round(cfg.hp * hard()); b.hp = Math.max(1, b.max * f); b.phase = -1;
     const full = Math.round(cfg.armHp * hard()); boss.arms.forEach((a) => { if (boss.arms.length !== arms) { a.hp = full; a.size = 1; } else if (a.hp > 0) a.hp = Math.min(a.hp, full); });

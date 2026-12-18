@@ -41,10 +41,38 @@ const chug = () => ({ data: crunch(drive(3400, 4.5, (i) => 0.1 + 0.5 * Math.exp(
 const growl = () => ({ data: crunch(drive(AMP + 1024, 2.6, (i) => 0.3 + 0.35 * Math.exp(-i / 500), (i) => saw(64, AMP, i) + 0.8 * saw(65, AMP, i, 0.3) + 0.9 * Math.sign(saw(64, AMP, i, 0.5)), (i) => 0.8 + 0.2 * Math.exp(-i / 400))), loop: [1024, AMP] });
 const blade = () => ({ data: crunch(drive(AMP + 512, 1.7, () => 0.62, (i) => saw(256, AMP, i) + 0.8 * saw(257, AMP, i, 0.35) + 0.5 * saw(512, AMP, i, 0.2) + 0.5 * Math.sign(saw(255, AMP, i, 0.6)))), loop: [512, AMP] });
 
+// ---- the rave rack: a 303, a hoover, a sampled chord stab, a sub and an alarm
+const sw = (x) => (x - Math.floor(x)) * 2 - 1;
+/** Acid bass: a saw through a ringing low pass that snaps shut. Made at four times the rate so the filter can open wide. The last cycle loops. */
+const acid = (open, decay, damp, gain) => {
+  const L = 64, O = 4, n = L * 64, fs = 8287 * O, out = []; let low = 0, band = 0;
+  for (let i = 0; i < (n + L) * O; i++) {
+    const t = Math.min(i, (n - 6 * L) * O) / fs, cut = 170 + (open - 170) * Math.exp(-t / decay), f = 2 * Math.sin(Math.PI * cut / fs);
+    low += f * band; band += f * (sw(i / (L * O)) - low - damp * band);
+    if (i % O === O - 1) out.push(Math.tanh(gain * low) * (0.72 + 0.28 * Math.exp(-t / 0.06)));
+  }
+  return { data: crunch(out), loop: [n, L] };
+};
+/** Hoover: saws in three octaves pulled apart, sliding up into the note. */
+const hoover = () => {
+  const N = 8192, A = 2400, at = []; let x = 0;
+  for (let j = A - 1; j >= 0; j--) { x -= 0.5 + 0.5 * (1 - (1 - j / A) ** 3); at[j] = x; }
+  const src = (p) => { const c = p / N; return sw(c * 256) + 0.9 * sw(c * 257 + 0.3) + 0.9 * sw(c * 255 + 0.6) + 0.8 * sw(c * 128 + 0.2) + 0.7 * sw(c * 129 + 0.5) + 0.5 * Math.sign(sw(c * 512 + 0.1)) + 0.4 * sw(c * 64 + 0.7); };
+  return { data: crunch(drive(A + N, 1.5, () => 0.55, (i) => src(i < A ? at[i] : i - A), (i) => Math.min(1, 0.3 + i / 500))), loop: [A, N] };
+};
+/** A whole chord sampled once and played up and down the keys, which is where the rave stab gets its sound. */
+const stab = (steps) => { const n = 5600; return { data: crunch(drive(n, 2.6, (i) => 0.22 + 0.6 * Math.exp(-i / 800), (i) => { let v = 0; for (const st of steps) for (const c of [-0.14, 0.11]) v += sw(freq(48 + st + c) * i + st * 0.17 + c); return v / 3; }, (i) => Math.exp(-i / 1900) * Math.min(1, (n - i) / 300))) }; };
+const sub = () => { const L = 128, n = L * 6; return { data: crunch(make(n + L, (i) => { const p = TAU * i / L, e = Math.exp(-Math.min(i, n) / 260); return Math.tanh(1.7 * (Math.sin(p) + 0.3 * e * Math.sin(2 * p) + 0.5 * Math.exp(-i / 50) * Math.sin(p * 5))); })), loop: [n, L] }; };
+const siren = () => { const n = 9000; let p = 0; return { data: crunch(make(n, (i) => { const t = i / 8287, u = (t * 1.9) % 1; p += (430 + 620 * u * u) / 8287; return Math.tanh(2.2 * Math.sin(TAU * p)) * Math.min(1, i / 200, (n - i) / 900); })) }; };
+
 // ---- drums, played on C-3 (16.6 kHz)
 const D = 16574, tail = (i, n) => Math.min(1, (n - i) / 200);
 const sweep = (n, hi, lo, fall, decay, click, gain = 1) => { let p = 0; return { data: crunch(make(n, (i) => { const t = i / D; p += (lo + (hi - lo) * Math.exp(-t / fall)) / D; return Math.tanh(gain * (Math.sin(TAU * p) * Math.exp(-t / decay) + click * rnd() * Math.exp(-t / 0.004))) * tail(i, n); }), 127) }; };
 const noise = (n, decay, smooth, body = 0) => { let a = 0, b = 0; return { data: crunch(make(n, (i) => { const t = i / D, x = rnd(); a += (x - a) * smooth; const hp = x - b; b = x; return Math.tanh((body ? 1.7 : 1) * ((smooth < 1 ? a * 1.6 : hp) * Math.exp(-t / decay) + body * Math.sin(TAU * (185 * t + 3 * (1 - Math.exp(-t / 0.02)))) * Math.exp(-t / 0.07))) * tail(i, n); })) }; };
+
+const clap = () => { const n = 3400; let a = 0, b = 0; return { data: crunch(make(n, (i) => { const t = i / D, x = rnd(); a += (x - a) * 0.6; b += (a - b) * 0.1; const e = Math.max(...[0, 0.011, 0.021].map((at) => (t >= at ? Math.exp(-(t - at) / 0.005) : 0)), t > 0.03 ? 0.75 * Math.exp(-(t - 0.03) / 0.07) : 0); return Math.tanh(4 * (a - b) * e) * tail(i, n); })) }; };
+const both = (x, y) => ({ data: crunch(make(Math.max(x.data.length, y.data.length), (i) => (x.data[i] || 0) + 0.8 * (y.data[i] || 0))) });
+const KICK = sweep(4200, 260, 48, 0.024, 0.12, 0.9, 2.4), CLAP = clap();
 
 let riseLow = 0;
 const MIN = [0, 3, 7, 12], MAJ = [0, 4, 7, 12], AH = [[700, 160, 0.9], [1150, 180, 0.6], [2700, 350, 0.22]];
@@ -54,7 +82,7 @@ export const INSTRUMENTS = {
   chug: { name: 'palm mute', base: 36, vol: 56, ...chug() },
   growl: { name: 'growl bass', base: 36, vol: 36, ...growl() },
   blade: { name: 'blade lead', base: 60, vol: 34, ...blade() },
-  bass: { name: 'fm bass', base: 36, vol: 48, ...fmBass() },
+  bass: { name: 'fm bass', base: 36, vol: 58, ...fmBass() },
   dub: { name: 'cloud dub', base: 48, vol: 46, ...pluck(chip('cloud-dub', 64), 40, 0.45) },
   buzz: { name: 'cloud buzz lead', base: 60, vol: 40, ...fat(chip('cloud-buzz', 32)) },
   reed: { name: 'street wav1 lead', base: 60, vol: 40, ...fat(chip('street-wav1', 32)) },
@@ -67,7 +95,17 @@ export const INSTRUMENTS = {
   ahMaj: { name: 'choir major', base: 48, vol: 48, ...pad(MAJ, { formant: AH }) },
   bell: { name: 'fm bell', base: 72, vol: 44, ...bell() },
   hit: { name: 'orchestra hit', base: 48, vol: 50, ...hit() },
-  kick: { name: 'kick', vol: 50, ...sweep(4200, 260, 48, 0.024, 0.12, 0.9, 2.4) },
+  acid: { name: 'acid bass', base: 48, vol: 44, ...acid(1500, 0.07, 0.24, 2.4) },
+  acidHi: { name: 'acid accent', base: 48, vol: 52, ...acid(3300, 0.15, 0.11, 3.4) },
+  hoover: { name: 'hoover', base: 60, vol: 36, ...hoover() },
+  raveMin: { name: 'rave stab minor', base: 48, vol: 44, ...stab(MIN) },
+  raveMaj: { name: 'rave stab major', base: 48, vol: 44, ...stab(MAJ) },
+  sub: { name: 'sub bass', base: 36, vol: 58, ...sub() },
+  siren: { name: 'alarm', base: 48, vol: 24, ...siren() },
+  kick: { name: 'kick', vol: 50, ...KICK },
+  snap: { name: 'break snare', vol: 48, ...noise(3400, 0.075, 1, 0.9) },
+  clap: { name: 'clap', vol: 44, ...CLAP },
+  kclap: { name: 'kick and clap', vol: 52, ...both(KICK, CLAP) },
   snare: { name: 'snare', vol: 46, ...noise(4600, 0.11, 0.8, 1.3) },
   hat: { name: 'closed hat', vol: 24, ...noise(900, 0.016, 1) },
   open: { name: 'open hat', vol: 24, ...noise(3600, 0.09, 1) },

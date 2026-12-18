@@ -1,11 +1,12 @@
 // The models. Ships, guns and pick-ups come from Blender (models/build.py); the bases and the dam are built here to fit the land.
 // Gunmetal and hazard yellow for the enemy, white for you.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, positionLocal, vec3, fract, smoothstep, mix, abs, sin, time } from 'three/tsl';
+import { Fn, attribute, positionLocal, vec3, float, fract, smoothstep, mix, abs, sin, time } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import modelsUrl from './assets/models.glb?url';
 import { PAD, DAM, PAD_Y, HALF } from './river.js';
+import { weather } from './wear.js';
 
 const paint = (g, hex) => {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
@@ -24,8 +25,13 @@ const panel = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.
 panel.colorNode = Fn(() => {
   const g = (s) => { const f = abs(fract(positionLocal.xz.div(s)).sub(0.5)).mul(2); return smoothstep(0.98, 0.86, f.x.max(f.y)); };
   const lit = fract(positionLocal.xz.div(1.3)).x.sub(fract(positionLocal.xz.div(1.3)).y).mul(0.14);
-  return attribute('color').mul(mix(0.4, 1, g(1.3))).mul(mix(0.8, 1, g(0.65))).mul(lit.add(1));
+  return vec3(attribute('color')).mul(mix(0.55, 1, g(1.3))).mul(mix(0.85, 1, g(0.65))).mul(lit.add(1));
 })();
+{
+  // The joints between the plates are cut in, not just drawn
+  const g = (s) => { const f = abs(fract(positionLocal.xz.div(s)).sub(0.5)).mul(2); return smoothstep(0.86, 0.98, f.x.max(f.y)); };
+  weather(panel, { paint: panel.colorNode, rough: float(0.55), metal: float(0.3), rust: 1, groove: g(1.3).mul(-1.6).add(g(0.65).mul(-0.5)) });
+}
 const glowMat = new THREE.MeshBasicNodeMaterial(); glowMat.colorNode = attribute('color').mul(sin(time.mul(5)).mul(0.8).add(3.4));
 
 const mesh = (parts, glows, mat = metal) => {
@@ -43,12 +49,13 @@ const striped = (g, parts) => { const m = new THREE.Mesh(mergeGeometries(parts),
 
 // ---- everything that flies, floats or shoots is modelled in Blender: see models/build.py
 // One mesh per model. Each corner carries its colour (paint times baked shadow) and, in _pbr, roughness, metalness and glow.
-const hullMat = new THREE.MeshStandardNodeMaterial();
-{
-  const paintOf = attribute('color', 'vec3'), pbr = attribute('_pbr', 'vec3');
-  hullMat.colorNode = paintOf; hullMat.roughnessNode = pbr.x; hullMat.metalnessNode = pbr.y;
-  hullMat.emissiveNode = paintOf.mul(pbr.z).mul(sin(time.mul(5)).mul(0.24).add(1));
-}
+// Enemy hardware has been out in the rain. Your own ship and the pick-ups are looked after: smooth, clean paint.
+const hull = (worn) => {
+  const m = new THREE.MeshStandardNodeMaterial(), paintOf = attribute('color', 'vec3'), pbr = attribute('_pbr', 'vec3');
+  if (worn) weather(m, { paint: paintOf, rough: pbr.x, metal: pbr.y, glow: pbr.z }); else { m.colorNode = paintOf; m.roughnessNode = pbr.x; m.metalnessNode = pbr.y; }
+  m.emissiveNode = paintOf.mul(pbr.z).mul(sin(time.mul(5)).mul(0.24).add(1)); return m;
+};
+const hullMat = hull(true), cleanMat = hull(false), CLEAN = /^(player|capsule|bomb)/;
 let lib = null;
 /** Load the Blender models. Must finish before any model is asked for. */
 export async function loadModels() {
@@ -59,7 +66,7 @@ export async function loadModels() {
     g.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); lib[o.name] = g;
   });
 }
-const one = (name) => { const g = new THREE.Group(), m = new THREE.Mesh(lib[name], hullMat); m.castShadow = m.receiveShadow = true; g.add(m); return g; };
+const one = (name) => { const g = new THREE.Group(), m = new THREE.Mesh(lib[name], CLEAN.test(name) ? cleanMat : hullMat); m.castShadow = m.receiveShadow = true; g.add(m); return g; };
 /** Rotating gun head on top of a model; its barrels point along +z. */
 const withHead = (g, y, z = 0, size = 1) => { const h = one('head'); h.position.set(0, y, z); h.scale.setScalar(size); g.add(h); g.userData.head = h; return g; };
 
