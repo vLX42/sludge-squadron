@@ -44,6 +44,9 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   // The only part of the ship that can be hit
   const core = new THREE.Mesh(new THREE.SphereGeometry(CORE, 14, 10), new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false }));
   core.material.colorNode = vec3(1.4, 4.6, 5.6).mul(sin(time.mul(9)).mul(0.25).add(0.85)); core.renderOrder = 7; core.frustumCulled = false; scene.add(core);
+  // While the ship cannot be hurt it wears a soft shield, brightest at the rim, instead of blinking
+  const guard = uniform(0), shield = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  shield.material.colorNode = vec3(0.25, 0.75, 1).mul(pow(normalView.z.oneMinus(), 2.4)).mul(guard).mul(sin(time.mul(6)).mul(0.15).add(0.85)); shield.renderOrder = 6; shield.frustumCulled = false; scene.add(shield);
   // Bomb shockwave: a flat glowing ring that runs out over the whole screen
   const fade = uniform(0), ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
   ring.material.colorNode = Fn(() => { const r = length(positionLocal.xz), hot = smoothstep(0.955, 0.985, r).mul(smoothstep(1, 0.985, r)), trail = pow(smoothstep(0.72, 0.98, r), 2.5).mul(smoothstep(1, 0.985, r)); return vec3(5, 4.4, 3.4).mul(hot).add(vec3(1.9, 0.62, 0.1).mul(trail)).add(vec3(0.5, 0.2, 0.06).mul(smoothstep(1, 0.2, r))).mul(fade); })();
@@ -248,7 +251,8 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
     G.knock *= Math.exp(-7 * dt); P.bank += (mx - P.bank) * Math.min(1, dt * 14);
     P.x = clamp(P.x + (mx * SPEED + G.knock) * dt, -21, 21); P.dz = clamp(P.dz + my * SPEED * dt, -12, 9); const pz = G.z + P.dz;
     P.size += (SHIP_SCALE[G.power - 1] - P.size) * Math.min(1, dt * 6);
-    hero.scale.setScalar(P.size); hero.position.set(P.x, FLY + Math.sin(G.t * 2) * 0.08, pz); hero.rotation.set(0, 0, -P.bank * 0.55); hero.visible = G.safe < 0 || G.attract || Math.sin(G.t * 40) > 0; core.position.set(P.x, FLY + 0.55, pz); core.visible = !G.attract && hero.visible;
+    hero.scale.setScalar(P.size); hero.position.set(P.x, FLY + Math.sin(G.t * 2) * 0.08, pz); hero.rotation.set(0, 0, -P.bank * 0.55); core.position.set(P.x, FLY + 0.55, pz); core.visible = !G.attract;
+    guard.value = G.attract ? 0 : clamp(G.safe / 0.6, 0, 1) * 1.5; shield.visible = guard.value > 0.01; shield.position.copy(hero.position); shield.scale.set((1.5 + G.power * 0.42) * P.size, 1.3 * P.size, 2.9 * P.size);
     if (heightAt(P.x, pz) < 0) for (const s of [-0.45, 0.45]) sim.disturb(P.px + s * P.size * 2, P.pz, P.x + s * P.size * 2, pz, 0.5, -0.011, 0.006);
     P.px = P.x; P.pz = pz;
     if (land.treeAt(P.x, pz, 0.5)) hit('tree');
