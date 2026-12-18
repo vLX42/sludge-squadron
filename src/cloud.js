@@ -2,7 +2,7 @@
 // way the address of any website is: nothing in the browser is secret. What keeps the data safe are the rules on the
 // server, which check every change. There is no login. The first time you publish, the browser makes a random key and
 // keeps it; the server stores only a hash of it next to your campaign, and lets nobody change the campaign without it.
-export const CLOUD = (typeof localStorage !== 'undefined' && localStorage.getItem('sludge-cloud')) || '';
+export const CLOUD = (typeof localStorage !== 'undefined' && localStorage.getItem('sludge-cloud')) || 'https://tough-bass-97.eu-west-1.convex.cloud';
 
 async function call(kind, path, args) {
   if (!CLOUD) throw new Error('Sharing is not set up yet');
