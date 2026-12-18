@@ -40,11 +40,11 @@ scene.add(land.group, water.mesh, fx.mesh);
 const view = pass(scene, camera), image = view.getTextureNode(), taint = water.u.taint;
 const pipeline = new THREE.RenderPipeline(renderer);
 const glow = bloom(image, 0.26, 0.4, 1.1);
-pipeline.outputNode = Fn(() => {
-  const c = image.rgb.add(glow.rgb).toVar(), l = luminance(c);
+const look = (glowing) => Fn(() => {
+  const c = (glowing ? image.rgb.add(glow.rgb) : image.rgb).toVar(), l = luminance(c);
   c.assign(mix(vec3(l), c, mix(1.06, 0.8, taint)).mul(mix(mix(vec3(0.92, 1.02, 1.06), vec3(1.02, 0.98, 0.84), taint), vec3(1.03, 1, 0.96), smoothstep(0, 0.5, l))));
   return vec4(c.mul(smoothstep(1.05, 0.35, length(screenUV.sub(0.5))).mul(0.45).add(0.6)), 1);
-})();
+})(), looks = [look(false), look(true)];
 
 // HUD
 let sayTimer, flashTimer;
@@ -84,6 +84,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
   if (framed && e.code === 'Escape') parent.postMessage({ type: 'sludge-close' }, location.origin);
   if (!framed && G.attract && e.code === 'KeyL') location.href = './editor.html';
+  if (e.code === 'KeyQ' && !e.repeat) { pinned = pinned < 0 ? 2 : pinned - 1; if (pinned < 0) localStorage.removeItem('sludge-quality'); else localStorage.setItem('sludge-quality', QUALITY[pinned].name.toLowerCase()); setQuality(pinned < 0 ? guess : pinned); hud.flash(`Effects: ${pinned < 0 ? 'Auto' : QUALITY[pinned].name}`); }
   if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute(); else if (e.code === 'KeyN') { sound.unlock(); hud.flash(sound.toggleMusic() ? 'Music on' : 'Music off'); } else if (e.code === 'KeyJ') { if (!e.repeat) { const ids = Object.keys(TUNES), now = jukebox ?? sound.status().wants; jukebox = ids[(ids.indexOf(now) + 1) % ids.length]; sound.unlock(); hud.flash(TUNES[jukebox].replace(/ \(.*/, '')); } } else if (e.code === 'KeyB') { if (!e.repeat) game.dropBomb(); }
   else if (/^(Arrow|Space|Key[WASD])/.test(e.code)) {
     e.preventDefault(); sound.unlock();
@@ -99,13 +100,33 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 
 const STEP = 1 / 60, R = (a) => (Math.random() * 2 - 1) * a;
-let last = performance.now(), acc = 0, fps = 60, shown = 0, slow = 0;
+let last = performance.now(), acc = 0, fps = 60, shown = 0, slow = 0, calm = 0;
+
+// Effects follow the machine. Each level down is cheaper: fewer pixels and smaller shadows, then no shadows and no bloom.
+// It starts on High (Medium on a phone, Low on a software renderer) and steps down when the work for one frame, measured
+// up to the moment the graphics card is done with it, no longer fits in a 60th of a second. A screen that only shows
+// 30 pictures a second, as a laptop saving battery does, is not a slow machine and keeps its effects.
+// Q steps through Auto, High, Medium and Low by hand, and ?quality=low fixes it for one visit.
+const QUALITY = [{ name: 'Low', ratio: 0.75, shadow: 0, bloom: 0 }, { name: 'Medium', ratio: 1, shadow: 1024, bloom: 1 }, { name: 'High', ratio: 1.5, shadow: 2048, bloom: 1 }];
+const named = (s) => QUALITY.findIndex((q) => q.name.toLowerCase() === s), adapter = await navigator.gpu.requestAdapter().catch(() => null);
+const guess = adapter?.isFallbackAdapter || adapter?.info?.isFallbackAdapter ? 0 : navigator.userAgentData?.mobile || /Android|iPhone|iPad/.test(navigator.userAgent) ? 1 : 2;
+let pinned = named(ask.get('quality') ?? localStorage.getItem('sludge-quality')), quality = -1, load = 0, timing = false;
+function setQuality(n) {
+  if (n === quality) return; quality = n; const q = QUALITY[n];
+  ratio = Math.min(devicePixelRatio, q.ratio); renderer.setPixelRatio(ratio);
+  sun.castShadow = q.shadow > 0; if (q.shadow) sun.shadow.mapSize.set(q.shadow, q.shadow);
+  pipeline.outputNode = looks[q.bloom]; pipeline.needsUpdate = true;
+  slow = 0; load = 0; calm = performance.now() + 2500;               // the switch itself costs a few frames: do not count those
+}
+setQuality(pinned >= 0 ? pinned : guess);
+
 function frame(now) {
   if (now - last < 14) return;                                        // 60 fps is enough, and half the heat of 120
+  const began = performance.now();
   let dt = Math.min(0.1, (now - last) / 1000); last = now; if (Math.abs(dt - STEP) < 0.003) dt = STEP;
   acc = Math.min(acc + dt, 2 * STEP);                                  // never let a slow frame queue up more work
-  slow = dt > 0.021 ? slow + dt : Math.max(0, slow - dt * 0.5);
-  if (slow > 1.5 && ratio > 0.8) { slow = 0; ratio *= 0.85; renderer.setPixelRatio(ratio); }   // struggling: drop resolution, not speed
+  if (now > calm) slow = load > 15 ? slow + dt : Math.max(0, slow - dt * 0.5);
+  if (slow > 1.5 && pinned < 0 && quality > 0) setQuality(quality - 1);                        // struggling: fewer effects, not less speed
   fps += (1 / dt - fps) * 0.04;
 
   while (acc >= STEP - 1e-6) { game.tick(STEP, input); sim.step(renderer, G.x, G.z - 4); acc -= STEP; }
@@ -119,6 +140,7 @@ function frame(now) {
   land.offset.value.set(0, Math.round(z / 0.4) * 0.4 - 4); land.update(z - 4);
   water.u.offset.value.set(Math.round(G.x / 0.3) * 0.3, Math.round(z / 0.3) * 0.3 - 4);
   sim.waves(renderer); pipeline.render();
+  if (!timing) { timing = true; renderer.backend.device.queue.onSubmittedWorkDone().then(() => { load += (performance.now() - began - load) * 0.15; timing = false; }); }
 
   // Each time through the river has its own tune, and so has each monster. J steps through all of them by hand.
   sound.music(G.attract ? (G.lives > 0 ? 'title' : 'gameover') : G.boss?.gone ? 'victory' : jukebox ?? (G.boss ? G.tune || 'boss' : level.music[(G.level - 1) % level.music.length]));
@@ -127,8 +149,8 @@ function frame(now) {
     shown = now; $('score').textContent = String(G.score).padStart(8, '0'); $('high').textContent = String(G.high).padStart(8, '0');
     $('lives').textContent = G.attract ? '' : '▲'.repeat(Math.max(0, G.lives)); $('bombs').textContent = G.attract ? '' : '●'.repeat(G.bombs); $('power').style.setProperty('--n', G.power); $('toxic').style.setProperty('--t', G.taint.toFixed(3));
     const m = game.mult(); $('chain').textContent = `x${m}`; $('chainBox').classList.toggle('idle', G.attract || !G.chain); $('chainBox').querySelector('i').style.setProperty('--t', G.chain && !G.attract ? Math.max(0, G.chainT / 3).toFixed(2) : 0);
-    const b = G.boss; $('boss').hidden = !b || !!b.dead; if (b) $('boss').style.setProperty('--hp', Math.max(0, b.hp / b.max)); $('fps').textContent = `${Math.round(fps)} fps`;
+    const b = G.boss; $('boss').hidden = !b || !!b.dead; if (b) $('boss').style.setProperty('--hp', Math.max(0, b.hp / b.max)); $('fps').textContent = `${Math.round(fps)} fps, ${QUALITY[quality].name}${pinned < 0 ? ' (auto)' : ''}`;
   }
 }
 renderer.setAnimationLoop(frame);
-window.__game = { sound, frame, fx, scene, sim, water, renderer, game, G, P, fps: () => fps, ratio: () => ratio };
+window.__game = { sound, frame, fx, scene, sim, water, renderer, game, G, P, fps: () => fps, ratio: () => ratio, quality: () => QUALITY[quality].name, load: () => load, setQuality };
