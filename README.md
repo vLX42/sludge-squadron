@@ -57,7 +57,7 @@ Press L on the title screen, or open http://localhost:5195/editor.html.
 
 ## The site
 
-`site/` is the homepage. `npm run site` builds the game into `out/play` and lays the homepage over it; `.github/workflows/build.yml` does the same on every push to `main` and publishes it with GitHub Pages. The screenshots in `site/img` and the clip are taken from the running game.
+`site/` is the homepage. `npm run site` builds the game into `out/play` and lays the homepage over it; `.github/workflows/build.yml` does the same on every push to `main` and publishes it with GitHub Pages. The screenshots in `site/img` and the clip are taken from the running game. `site/jukebox.js` is the music player on the homepage: it plays the `.mod` files with the game's own `src/modplayer.js`, which the site build copies next to it.
 
 ## The music
 

@@ -40,7 +40,7 @@ jobs:
       - name: Check the pieces are there
         run: |
           set -e
-          for f in index.html trailer.mp4 img/title.jpg play/index.html play/editor.html play/logo.webp play/music/stage.mod play/music/rave.mod play/fonts/russo-one-latin-400-normal.woff2; do
+          for f in index.html jukebox.js modplayer.js trailer.mp4 img/title.jpg play/index.html play/editor.html play/logo.webp play/music/stage.mod play/music/rave.mod play/fonts/russo-one-latin-400-normal.woff2; do
             test -s "out/$f" || { echo "missing: $f"; exit 1; }
           done
           ! grep -q '__BUILD__' out/index.html

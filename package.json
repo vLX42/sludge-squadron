@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --port 5195 --strictPort",
     "build": "vite build",
-    "site": "vite build --outDir out/play --emptyOutDir && cp -r site/. out/",
+    "site": "vite build --outDir out/play --emptyOutDir && cp -r site/. out/ && cp src/modplayer.js out/",
     "preview": "vite preview --port 5195",
     "music": "node music/build.mjs",
     "models": "/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P models/build.py"
