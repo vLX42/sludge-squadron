@@ -42,3 +42,5 @@ Russo One (Jovanny Lemonad) for titles and numbers, Chakra Petch (Cadson Demak) 
 ## Logo
 
 The title logo was generated with Google Gemini and cut free from its background with `ffmpeg` and a small script.
+
+A vector version is in `design/logo.svg` (traced with VTracer) and `design/logo.figcraft` (opens in FigCraft). The game itself uses the smaller `public/logo.webp`.
