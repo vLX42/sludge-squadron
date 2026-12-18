@@ -55,6 +55,10 @@ Press L on the title screen, or open http://localhost:5195/editor.html.
 - `wear.js`: rust, chipped paint, scuffs and a shallow bump for enemy hardware, the bases and the robot crab, all from the one noise texture. Your own ship stays clean.
 - `river.js`: the height field of the level being played. The world loops once per level, and the boss lake sits where it closes.
 
+## The site
+
+`site/` is the homepage. `npm run site` builds the game into `out/play` and lays the homepage over it; `.github/workflows/build.yml` does the same on every push to `main` and publishes it with GitHub Pages. The screenshots in `site/img` and the clip are taken from the running game.
+
 ## The music
 
 Original tunes in `public/music`, saved as real 8-channel `.mod` files, so they open in MilkyTracker or OpenMPT. Browsers only allow sound after a click or key press.

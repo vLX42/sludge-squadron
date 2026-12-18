@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sludge Squadron</title>
+<meta name="description" content="A vertical shoot 'em up over simulated water, in the spirit of Battle Squadron, Hybris and 1942. Free, in the browser, with a level editor.">
+<meta property="og:title" content="Sludge Squadron">
+<meta property="og:description" content="Fly up a river that gets dirtier with every bend and shoot the thing that poisons it. Free, in the browser, with a level editor.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://vlx42.github.io/sludge-squadron/img/title.jpg">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<style>
+  @font-face{font-family:Russo;src:url(play/fonts/russo-one-latin-400-normal.woff2) format('woff2');font-display:swap}
+  @font-face{font-family:Chakra;font-weight:500;src:url(play/fonts/chakra-petch-latin-500-normal.woff2) format('woff2');font-display:swap}
+  @font-face{font-family:Chakra;font-weight:700;src:url(play/fonts/chakra-petch-latin-700-normal.woff2) format('woff2');font-display:swap}
+  :root{--iron:#0b0f14;--plate:#141a22;--edge:#2a333f;--steel:#8a929c;--text:#dfe6ef;--dim:#93a0b0;--hazard:#f2b01e;--orange:#e8601a;
+    --stripes:repeating-linear-gradient(-45deg,var(--hazard) 0 14px,#14161a 14px 28px)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--iron);color:var(--text);font:500 18px/1.55 Chakra,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+  h1,h2,h3,.btn,kbd{font-family:Russo,Chakra,sans-serif;font-weight:400}
+  h2{font-size:clamp(26px,3.4vw,38px);letter-spacing:.04em;text-transform:uppercase;color:var(--hazard);margin-bottom:8px}
+  h3{font-size:19px;letter-spacing:.03em;color:#fff;margin-bottom:6px}
+  p{text-wrap:pretty}
+  a{color:var(--hazard)}
+  .lead{color:var(--dim);max-width:60ch;margin-bottom:28px}
+  .tape{height:12px;background:var(--stripes)}
+
+  /* Hero: the real game behind the logo */
+  header{position:relative;min-height:min(86vh,820px);display:grid;place-items:center;text-align:center;overflow:hidden;background:#08243f url(trailer.jpg) center/cover}
+  header video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  header::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(8,14,22,.25),rgba(8,14,22,.78) 78%),linear-gradient(transparent 60%,var(--iron))}
+  .hero{position:relative;z-index:1;padding:48px 20px 64px}
+  .hero img{width:min(560px,82vw);height:auto;filter:drop-shadow(0 14px 30px rgba(0,0,0,.6))}
+  .hero p{font-size:clamp(18px,2.2vw,23px);max-width:34ch;margin:10px auto 26px;color:#fff;text-shadow:0 2px 10px #000;text-wrap:balance}
+  .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .btn{display:inline-block;padding:15px 30px;font-size:19px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;border-radius:4px;border:2px solid var(--hazard);transition:transform .12s,background .12s}
+  .btn.go{background:var(--hazard);color:#14161a;box-shadow:0 6px 0 #8a5d00}
+  .btn.go:hover{background:#ffc53a;transform:translateY(-2px)}
+  .btn.alt{color:#fff;background:rgba(11,15,20,.72);border-color:var(--steel)}
+  .btn.alt:hover{border-color:var(--hazard);transform:translateY(-2px)}
+  .hero .small{margin:22px auto 0;max-width:60ch;font-size:15px;color:#c9d4e2;text-shadow:0 1px 6px #000}
+
+  section{padding:72px 0}
+  section.plate{background:var(--plate);border-block:1px solid var(--edge)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+  .card{background:var(--plate);border:1px solid var(--edge);border-left:4px solid var(--hazard);border-radius:4px;padding:20px 22px}
+  .plate .card{background:var(--iron)}
+  .card p{color:var(--dim);font-size:16.5px}
+
+  .shots{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+  @media (max-width:700px){.shots{grid-template-columns:1fr}}
+  figure{background:var(--plate);border:1px solid var(--edge);border-radius:4px;overflow:hidden}
+  figure img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;transition:transform .25s}
+  figure a:hover img{transform:scale(1.03)}
+  figcaption{padding:10px 14px;font-size:15px;color:var(--dim)}
+
+  .split{display:grid;grid-template-columns:1.05fr 1fr;gap:34px;align-items:center}
+  .split.top{align-items:start}
+  .split img{width:100%;height:auto;border:1px solid var(--edge);border-radius:4px;display:block}
+  .split ul{list-style:none;display:grid;gap:10px;margin:6px 0 26px}
+  .split li{padding-left:22px;position:relative;color:var(--dim)}
+  .split li::before{content:"";position:absolute;left:0;top:.55em;width:10px;height:10px;background:var(--orange);transform:rotate(45deg)}
+  .split li b{color:var(--text)}
+  @media (max-width:820px){.split{grid-template-columns:1fr}}
+
+  table{border-collapse:collapse;width:100%;max-width:620px}
+  td{padding:10px 8px;border-bottom:1px solid var(--edge)}
+  td:first-child{white-space:nowrap;width:1%;padding-right:24px}
+  kbd{display:inline-block;min-width:38px;text-align:center;padding:5px 10px;font-size:15px;color:#14161a;background:linear-gradient(#e9eef5,#aab4c0);border-radius:4px;box-shadow:0 3px 0 #5d6672}
+  .tunes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:8px}
+  .tunes div{padding:14px 16px;border:1px solid var(--edge);border-radius:4px;background:var(--iron)}
+  .tunes b{display:block;font-family:Russo,sans-serif;font-weight:400;color:#fff}
+  .tunes span{font-size:15px;color:var(--dim)}
+
+  footer{padding:36px 0 54px;font-size:15px;color:var(--dim)}
+  footer p{max-width:80ch;margin-bottom:10px}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,figure img{transition:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <video autoplay muted loop playsinline poster="trailer.jpg" aria-hidden="true"><source src="trailer.mp4" type="video/mp4"></video>
+  <div class="hero">
+    <h1><img src="play/logo.webp" width="1393" height="931" alt="Sludge Squadron"></h1>
+    <p>Fly up a river that gets dirtier with every bend, and shoot the thing that poisons it.</p>
+    <div class="row">
+      <a class="btn go" href="play/">Play in the browser</a>
+      <a class="btn alt" href="play/editor.html">Level editor</a>
+    </div>
+    <p class="small">Free. Nothing to install. Needs a keyboard and a browser with WebGPU: current Chrome, Edge or Safari.</p>
+  </div>
+</header>
+<div class="tape"></div>
+
+<section>
+  <div class="wrap">
+    <h2>What's in it</h2>
+    <p class="lead">A vertical shoot 'em up in the spirit of Battle Squadron, Hybris and 1942, flown over water that is simulated, not painted.</p>
+    <div class="grid">
+      <div class="card"><h3>Water that moves</h3><p>Your ship leaves a wake, bombs throw rings across the river, and sunlight dances on the stones below. It starts super blue and turns to sludge as you close in on the monster.</p></div>
+      <div class="card"><h3>A stage you can learn</h3><p>Every wave comes at the same place every time. Enemy shots are pink and come in set shapes, and only the glowing core of your ship can be hit.</p></div>
+      <div class="card"><h3>Five end monsters</h3><p>Four slime monsters and the Dredger Crab, a machine on eight legs that throws small crabs after you. Each attack has one way through.</p></div>
+      <div class="card"><h3>Cannons and bombs</h3><p>Shoot down a whole formation for a power capsule. Five cannon levels, a kill chain up to x8, and big bombs for when it goes wrong.</p></div>
+      <div class="card"><h3>Six tracker tunes</h3><p>Two metal tunes and four rave and breakbeat ones, saved as real 8 channel Amiga modules. Press J to step through them.</p></div>
+      <div class="card"><h3>Your own rivers</h3><p>Draw the coast, lay bridges, place cannons and waves, and tune the monster at the end while you fight it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="plate">
+  <div class="wrap">
+    <h2>Screenshots</h2>
+    <p class="lead">Straight from the game, nothing staged.</p>
+    <div class="shots">
+      <figure><a href="img/river.jpg"><img src="img/river.jpg" width="1600" height="1000" alt="The ship firing up a clear blue river past a cannon on a striped platform" loading="lazy"></a><figcaption>First bend: super blue water and the first cannons.</figcaption></figure>
+      <figure><a href="img/polluted.jpg"><img src="img/polluted.jpg" width="1600" height="1000" alt="The same river further up, grey and oily" loading="lazy"></a><figcaption>Further up the river the water goes grey and oily.</figcaption></figure>
+      <figure><a href="img/mother.jpg"><img src="img/mother.jpg" width="1600" height="1000" alt="A dark slime monster with tentacles in green sludge" loading="lazy"></a><figcaption>The Sludge Mother. Shoot the tentacle tips, then the eye.</figcaption></figure>
+      <figure><a href="img/crab.jpg"><img src="img/crab.jpg" width="1600" height="1000" alt="A rusty orange robot crab with two claws" loading="lazy"></a><figcaption>The Dredger Crab and the small crabs it throws.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split">
+    <div>
+      <h2>Build your own</h2>
+      <p class="lead">The level editor comes with the game. Press L on the title screen.</p>
+      <ul>
+        <li><b>Draw the river.</b> Drag a bank and it follows the pointer. Add islands and bridges.</li>
+        <li><b>Place the enemy.</b> Cannons, sludge pumps and six kinds of waves, right on the map.</li>
+        <li><b>Tune the monster.</b> Hits, arms, colours, fire, smoke and its attacks, while the fight runs next to the sliders.</li>
+        <li><b>Fly it at once.</b> Test from the start or from where the map is. Levels save in the browser and download as a small file.</li>
+      </ul>
+      <a class="btn alt" href="play/editor.html">Open the editor</a>
+    </div>
+    <div style="display:grid;gap:14px">
+      <a href="img/editor.jpg"><img src="img/editor.jpg" width="1600" height="1000" alt="The level editor with a river map, tools on the left and settings on the right" loading="lazy"></a>
+      <a href="img/monsters.jpg"><img src="img/monsters.jpg" width="1600" height="1000" alt="The end monster tab with a live fight and sliders" loading="lazy"></a>
+    </div>
+  </div>
+</section>
+
+<section class="plate">
+  <div class="wrap split top">
+    <div>
+      <h2>Controls</h2>
+      <table>
+        <tr><td><kbd>Arrows</kbd> <kbd>WASD</kbd></td><td>Steer</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Start, shoot</td></tr>
+        <tr><td><kbd>B</kbd></td><td>Big bomb: clears the screen</td></tr>
+        <tr><td><kbd>N</kbd></td><td>Music on or off</td></tr>
+        <tr><td><kbd>J</kbd></td><td>Next tune</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Mute everything</td></tr>
+        <tr><td><kbd>L</kbd></td><td>Level editor, from the title screen</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>The tunes</h2>
+      <div class="tunes">
+        <div><b>River Raid</b><span>Metal, 152 bpm</span></div>
+        <div><b>Sludge Mother</b><span>Metal, 178 bpm</span></div>
+        <div><b>Toxic Rave</b><span>Breakbeat and hoover</span></div>
+        <div><b>Outfall Riot</b><span>Guitar over breaks</span></div>
+        <div><b>Bomb the Barge</b><span>Hip house</span></div>
+        <div><b>Acid Drain</b><span>Two 303s arguing</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="tape"></div>
+<footer>
+  <div class="wrap">
+    <p>Made by Peter Biro with <a href="https://threejs.org">Three.js</a> on WebGPU. Models are built in Blender by a script, the music and sound effects are made in code. Source on <a href="https://github.com/vLX42/sludge-squadron">GitHub</a>.</p>
+    <p>Thanks to: <a href="https://patch.gg/rehan/sierra-water">Sierra Water</a> by Rehan for the light on the river bed (MIT), <a href="https://polyhaven.com/a/dry_river_pebbles">Dry River Pebbles</a> by Amal Kumar at Poly Haven (CC0), chip waves by congusbongus (CC0), and the fonts Russo One and Chakra Petch (SIL Open Font License).</p>
+    <p>Build __BUILD__</p>
+  </div>
+</footer>
+
+</body>
+</html>
