@@ -157,4 +157,14 @@ export const store = {
 };
 /** Which level the page was asked for: ?level=name, else the built-in one. */
 export const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('level');
-export const level = (asked && store.load(asked)) || defaultLevel();
+/** A stage of a shared campaign: ?campaign=id&stage=2. boot.js has fetched the campaign and left it in the tab's session storage. */
+function stage() {
+  const q = new URLSearchParams(location.search), id = q.get('campaign'); if (!id) return null;
+  try {
+    const c = JSON.parse(sessionStorage.getItem('sludge-campaign')); if (c.id !== id) return null;
+    const n = clamp(Math.round(+q.get('stage')) || 1, 1, c.levels.length);
+    return { id, name: String(c.name).slice(0, 40), author: String(c.author).slice(0, 24), stage: n, stages: c.levels.length, level: tidy(JSON.parse(c.levels[n - 1])) };
+  } catch { return null; }
+}
+export const campaign = typeof location === 'undefined' ? null : stage();
+export const level = campaign?.level || (asked && store.load(asked)) || defaultLevel();

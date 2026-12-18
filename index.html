@@ -43,10 +43,10 @@
 <div id="boss" hidden role="img" aria-label="Boss health"></div>
 <div id="left"><div id="lives" aria-label="Lives"></div><div id="bombs" aria-label="Bombs"></div><span>Cannons</span><div id="power" role="img" aria-label="Cannon level"></div></div>
 <div id="toxic"><span>Pollution</span><i></i></div>
-<div id="intro" class="centre"><h1><img src="./logo.webp" width="1393" height="931" alt="Sludge Squadron"></h1><script>{const d=new Date(),q=new URLSearchParams(location.search).get('xmas');if(q!=='0'&&(q!==null||d.getMonth()===11||d.getMonth()===0&&d.getDate()<7))for(const i of document.querySelectorAll('img[src$="logo.webp"]'))i.src='./logo-xmas.webp'}</script><p id="introHead">Press Space to fly</p><p id="introSub">Arrows or WASD to steer, Space to shoot, B for a big bomb. Stay off the trees.</p><p>Only the glowing core of your ship can be hit. Quick kills build the chain.</p><p id="edit">L opens the level editor</p><p id="hush">Click anywhere for music</p></div>
+<div id="intro" class="centre"><h1><img src="./logo.webp" width="1393" height="931" alt="Sludge Squadron"></h1><script>{const d=new Date(),q=new URLSearchParams(location.search).get('xmas');if(q!=='0'&&(q!==null||d.getMonth()===11||d.getMonth()===0&&d.getDate()<7))for(const i of document.querySelectorAll('img[src$="logo.webp"]'))i.src='./logo-xmas.webp'}</script><p id="introHead">Press Space to fly</p><p id="introSub">Arrows or WASD to steer, Space to shoot, B for a big bomb. Stay off the trees.</p><p>Only the glowing core of your ship can be hit. Quick kills build the chain.</p><p id="edit">L opens the level editor, C the campaigns</p><p id="hush">Click anywhere for music</p></div>
 <div id="say" class="centre" hidden></div><div id="flash" class="centre" hidden></div>
 <div id="fail" hidden style="padding:40px">This needs a browser with WebGPU, such as a current Chrome, Edge or Safari.</div>
 <div id="bar"><span id="water"></span><label>Glitter <input id="glitter" type="range" min="0" max="2" step=".05" value="1"></label><label>Foam <input id="foam" type="range" min="0" max="2" step=".05" value="1"></label><span id="fps"></span><span>B bomb, N music, J next tune, Q effects, M mute, H hide</span></div>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/boot.js"></script>
 </body>
 </html>

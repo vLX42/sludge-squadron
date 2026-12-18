@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Sludge Squadron: campaigns</title>
+<style>
+  :root{--bg:#12161b;--panel:#1b2128;--panel2:#232a32;--line:#343d47;--text:#e8edf2;--dim:#9ba7b3;--hot:#f2b01e;--hot2:#ff8a1e;--ok:#35ffd0;--bad:#ff8a7a}
+  @font-face{font-family:Russo;src:url(./fonts/russo-one-latin-400-normal.woff2) format('woff2');font-display:swap}
+  @font-face{font-family:Chakra;font-weight:500;src:url(./fonts/chakra-petch-latin-500-normal.woff2) format('woff2');font-display:swap}
+  @font-face{font-family:Chakra;font-weight:700;src:url(./fonts/chakra-petch-latin-700-normal.woff2) format('woff2');font-display:swap}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.5 Chakra,ui-sans-serif,system-ui,sans-serif}
+  h1,h2,h3,#top b,.go{font-family:Russo,Chakra,sans-serif;font-weight:400}
+  h2{font-size:24px;color:var(--hot);margin:0 0 6px;letter-spacing:.03em}h3{font-size:19px;margin:0;color:#fff;overflow-wrap:anywhere}
+  p{margin:0 0 12px}.dim{color:var(--dim)}small,.small{font-size:14px;color:var(--dim)}
+  a{color:var(--hot)}
+  button,input,textarea{font:inherit;color:inherit}
+  button,a.btn{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:7px 12px;text-decoration:none;color:var(--text);display:inline-block;line-height:1.3}
+  button:hover,a.btn:hover{border-color:#5a6673}button:disabled{opacity:.4;cursor:default}
+  :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+  .go{background:var(--hot)!important;color:#1a1405!important;border-color:#a8770a!important;letter-spacing:.03em}.go:hover{background:#ffc53d!important}
+  input[type=text],textarea{background:#0e1216;border:1px solid var(--line);border-radius:5px;padding:7px 9px;width:100%}
+  textarea{resize:vertical;min-height:62px}
+  label{display:grid;gap:3px;margin-bottom:10px;font-size:14px;color:var(--dim)}label input,label textarea{font-size:16px;color:var(--text)}
+  [hidden]{display:none!important}
+  #top{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:4px solid;border-image:repeating-linear-gradient(-45deg,var(--hot) 0 10px,#15191e 10px 20px) 4;flex-wrap:wrap}
+  #top img{height:38px;width:auto;display:block}#top b{font-size:17px;letter-spacing:.06em;color:var(--hot)}#top .grow{flex:1}
+  main{max-width:1180px;margin:0 auto;padding:26px 18px 60px;display:grid;grid-template-columns:1.15fr 1fr;gap:30px;align-items:start}
+  @media (max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:12px}
+  .card .by{color:var(--dim);font-size:14px;margin:2px 0 8px}
+  .card ol{margin:0 0 12px;padding-left:22px;color:var(--dim);font-size:15px}.card ol li{overflow-wrap:anywhere}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .pick{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px}
+  .pick li{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:5px 6px 5px 12px}
+  .pick li span{flex:1;min-width:0;overflow-wrap:anywhere}.pick li i{font-style:normal;font-family:Russo,sans-serif;color:var(--hot);min-width:1.4em}
+  .pick button{padding:3px 9px}
+  .empty{border:1px dashed var(--line);border-radius:5px;padding:12px;color:var(--dim);font-size:15px;margin-bottom:14px}
+  #status{min-height:1.5em;margin:10px 0 0}#status.bad{color:var(--bad)}#status.ok{color:var(--ok)}
+  details{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer;font-family:Russo,sans-serif;color:var(--hot)}
+  details p{margin-top:10px}
+  h2.next{margin-top:26px}
+</style>
+</head>
+<body>
+<header id="top">
+  <a href="./" title="Back to the game"><img src="./logo.webp" width="1393" height="931" alt="Sludge Squadron"></a><script>{const d=new Date(),q=new URLSearchParams(location.search).get('xmas');if(q!=='0'&&(q!==null||d.getMonth()===11||d.getMonth()===0&&d.getDate()<7))for(const i of document.querySelectorAll('img[src$="logo.webp"]'))i.src='./logo-xmas.webp'}</script><b>CAMPAIGNS</b>
+  <span class="grow"></span>
+  <a class="btn" href="./editor.html">Level editor</a><a class="btn go" href="./">Play the game</a>
+</header>
+<main>
+  <section aria-labelledby="h-play">
+    <h2 id="h-play">Play a campaign</h2>
+    <p class="dim">A campaign is a chain of rivers somebody built in the level editor. Clear one and the next begins, with your score, ships and cannons carried along.</p>
+    <div id="list" aria-live="polite"><p class="empty">Loading campaigns</p></div>
+  </section>
+  <section aria-labelledby="h-make">
+    <h2 id="h-make">Make your own</h2>
+    <p class="dim">Build rivers in the <a href="./editor.html">level editor</a> and save them there. Then chain them together here and publish. No account needed.</p>
+    <label>Campaign name <input id="cName" type="text" maxlength="40" autocomplete="off"></label>
+    <label>Your name <input id="cAuthor" type="text" maxlength="24" autocomplete="off" placeholder="Anonymous"></label>
+    <label>What to expect <textarea id="cAbout" maxlength="200"></textarea></label>
+    <p class="small">The stages, in order</p>
+    <ol id="chain" class="pick"></ol>
+    <p id="chainEmpty" class="empty">No stages yet. Add your saved levels below.</p>
+    <p class="small">Your saved levels</p>
+    <ul id="saved" class="pick"></ul>
+    <p id="savedEmpty" class="empty" hidden>No saved levels in this browser yet. Draw one in the level editor and press Save.</p>
+    <div class="row"><button id="publish" class="go">Publish campaign</button><button id="fresh" hidden>Start a new one instead</button></div>
+    <p id="status" role="status"></p>
+    <h2 class="next">Your campaigns</h2>
+    <div id="mine"><p class="empty">Nothing published from this browser yet.</p></div>
+    <details>
+      <summary>Your key</summary>
+      <p class="small">There is no login. This browser holds a secret key, and only that key can change or delete the campaigns made with it. Clear your browser data and the key is gone, so keep a copy if your campaigns matter to you. Anyone who has the key can change them, so do not share it.</p>
+      <div class="row"><button id="copyKey">Copy my key</button><span id="keyNote" class="small" role="status"></span></div>
+      <label style="margin-top:14px">Use a key from another browser <input id="otherKey" type="text" autocomplete="off" spellcheck="false"></label>
+      <button id="useKey">Use this key</button>
+    </details>
+  </section>
+</main>
+<script type="module" src="/src/campaigns.js"></script>
+</body>
+</html>

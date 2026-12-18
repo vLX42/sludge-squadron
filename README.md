@@ -23,6 +23,7 @@ Open http://localhost:5195 in a browser with WebGPU (current Chrome, Edge or Saf
 | N | Music on or off |
 | J | Next tune |
 | Q | Effects: auto, high, medium, low |
+| C | Campaigns, from the title screen |
 | M | Mute everything |
 | H | Hide the bottom bar |
 
@@ -59,6 +60,19 @@ Press L on the title screen, or open http://localhost:5195/editor.html.
 ## The site
 
 `site/` is the homepage. `npm run site` builds the game into `out/play` and lays the homepage over it; `.github/workflows/build.yml` does the same on every push to `main` and publishes it with GitHub Pages. The screenshots in `site/img` and the clip are taken from the running game. `site/jukebox.js` is the music player on the homepage: it plays the `.mod` files with the game's own `src/modplayer.js`, which the site build copies next to it.
+
+## Campaigns
+
+A campaign is a chain of levels with a name. On the campaigns page (C on the title screen, or the button in the editor) you pick levels you saved in the editor, put them in order and publish. Everyone can then play it from the list or from its link, `?campaign=<id>`. Clearing a stage loads the next one with score, ships, bombs and cannons carried along; after the last stage it starts over one round harder.
+
+The campaigns are stored in a small [Convex](https://convex.dev) database. The game is a static site, so nothing in the browser is secret, and the rules live on the server in `convex/campaigns.js`:
+
+- **No login.** The browser makes a random key the first time you publish and keeps it. The server stores only a SHA-256 hash of it next to the campaign, and changing or deleting a campaign needs the key it was made with. The campaigns page can copy the key and take one over from another browser.
+- **Nothing is trusted.** Names are cut and cleaned, every level goes through the game's own `tidy()` on the server and again in the game when it loads, and the pages put server text on screen as plain text.
+- **Limits.** 10 levels a campaign, 40 kB a level, 12 campaigns and 40 changes a day per key, 500 changes a day for everyone together.
+- **Moderation.** Set `hidden` on a campaign in the Convex dashboard, or delete the row.
+
+`src/cloud.js` has the address of the database (public, like any web address) and the few calls the game makes. To run your own: `npx convex dev` makes a project, `npx convex deploy` puts the functions on it, and its address goes in `src/cloud.js`. With the repository secret `CONVEX_DEPLOY_KEY` set, the build workflow deploys the functions on every push to main.
 
 ## Christmas
 

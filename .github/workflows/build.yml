@@ -40,11 +40,19 @@ jobs:
       - name: Check the pieces are there
         run: |
           set -e
-          for f in index.html jukebox.js modplayer.js trailer.mp4 img/title.jpg play/index.html play/editor.html play/logo.webp play/music/stage.mod play/music/rave.mod play/fonts/russo-one-latin-400-normal.woff2; do
+          for f in index.html jukebox.js modplayer.js trailer.mp4 img/title.jpg play/index.html play/editor.html play/campaigns.html play/logo.webp play/music/stage.mod play/music/rave.mod play/fonts/russo-one-latin-400-normal.woff2; do
             test -s "out/$f" || { echo "missing: $f"; exit 1; }
           done
           ! grep -q '__BUILD__' out/index.html
           du -sh out
+
+      # The rules for shared campaigns (convex/) go to the Convex project. Needs the repository secret CONVEX_DEPLOY_KEY;
+      # without it this step does nothing, and the functions are deployed by hand with: npx convex deploy
+      - name: Campaign server
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+        run: if [ -n "$CONVEX_DEPLOY_KEY" ]; then npx convex deploy; else echo "No CONVEX_DEPLOY_KEY secret, skipping"; fi
 
       - name: Upload site for Pages
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

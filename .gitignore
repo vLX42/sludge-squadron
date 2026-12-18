@@ -3,3 +3,7 @@ dist
 .DS_Store
 .playwright-mcp
 out
+
+.env.local
+AGENTS.md
+CLAUDE.md

@@ -243,7 +243,7 @@ export function createGame({ scene, fx, sim, land, water, sound, hud }) {
   function tally() {
     const s = G.stat, pct = s.total ? Math.round(100 * s.killed / s.total) : 0, clean = s.lost === 0, bonus = pct * 100 * G.level + (clean ? 10000 : 0) + G.bombs * 2000;
     points(bonus);
-    hud.tally(`Stage ${G.level} clear`, [`Destroyed ${pct}%`, clean ? 'No ship lost  +10,000' : `Ships lost: ${s.lost}`, `Bombs saved: ${G.bombs} x 2,000`, `Bonus ${bonus.toLocaleString('en')}`], (pct >= 70) + (pct >= 90) + clean, 5.5);
+    hud.tally(`Stage ${G.stage ?? G.level} clear`, [`Destroyed ${pct}%`, clean ? 'No ship lost  +10,000' : `Ships lost: ${s.lost}`, `Bombs saved: ${G.bombs} x 2,000`, `Bonus ${bonus.toLocaleString('en')}`], (pct >= 70) + (pct >= 90) + clean, 5.5);
   }
   /** Returns true when the shot is used up. */
   function shootBoss(s) {

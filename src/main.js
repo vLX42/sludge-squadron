@@ -10,7 +10,7 @@ import { createParticles } from './particles.js';
 import { createSound } from './sound.js';
 import { createGame, SCROLL } from './game.js';
 import { loadModels } from './models.js';
-import { level, asked, TUNES } from './level.js';
+import { level, asked, TUNES, campaign } from './level.js';
 let jukebox = null;
 
 const $ = (id) => document.getElementById(id);
@@ -68,11 +68,30 @@ const game = createGame({ scene, fx, sim, land, water, sound, hud }), { G, P } =
 
 // A level from the editor: ?level=name plays it, auto skips the title, start=0..1 begins part of the way in,
 // boss goes straight to the end monster and brings it back when it dies, god counts hits instead of taking lives.
-const ask = new URLSearchParams(location.search), framed = parent !== window, title = asked ? level.name : 'Stage 1';
-const begin = () => { $('intro').hidden = true; game.reset(false); if (ask.has('boss')) { game.skip(0.999); game.setPower(4); } else if (+ask.get('start') > 0) { game.skip(Math.min(0.98, +ask.get('start'))); game.setPower(3); } hud.say(title, level.waters[0], 2.5); };
+const ask = new URLSearchParams(location.search), framed = parent !== window, title = campaign ? campaign.name : asked ? level.name : 'Stage 1';
+// A campaign is a chain of levels, each stage a page load of its own. Score, ships, bombs and cannons ride along in the
+// tab's session storage. After the last stage it starts over, one round harder. Shot down means back to the first stage.
+let carry = null, lap = 1, first = true, leaving = false;
+try { const c = JSON.parse(sessionStorage.getItem('sludge-run')); if (campaign && c.campaign === campaign.id && c.stage === campaign.stage) carry = c; } catch { /* a fresh start */ }
+sessionStorage.removeItem('sludge-run'); if (campaign) G.stage = campaign.stage;
+const stageUrl = (n) => { const u = new URL(location.href); u.searchParams.set('stage', n); return u.href; };
+function nextStage() {
+  leaving = true; const next = campaign.stage % campaign.stages + 1;
+  sessionStorage.setItem('sludge-run', JSON.stringify({ campaign: campaign.id, stage: next, lap: next === 1 ? lap + 1 : lap, score: G.score, lives: G.lives, bombs: G.bombs, power: G.power, nextLife: G.nextLife }));
+  location.replace(stageUrl(next));
+}
+const begin = () => {
+  if (campaign && !first && campaign.stage > 1) { location.replace(stageUrl(1)); return; }
+  const on = first && carry; first = false; lap = on ? on.lap : 1; $('intro').hidden = true; game.reset(false);
+  if (on) { Object.assign(G, { score: on.score, lives: on.lives, bombs: on.bombs, level: lap, nextLife: on.nextLife }); game.setPower(on.power); }
+  if (ask.has('boss')) { game.skip(0.999); game.setPower(4); } else if (+ask.get('start') > 0) { game.skip(Math.min(0.98, +ask.get('start'))); game.setPower(3); }
+  if (campaign && lap > 1 && campaign.stage === 1 && on) hud.say('Campaign complete', `Round ${lap} begins`, 3.5); else hud.say(title, campaign ? `Stage ${campaign.stage} of ${campaign.stages}: ${level.name}` : level.waters[0], 2.5);
+};
 G.god = ask.has('god'); G.again = ask.has('boss');
-if (asked) $('introSub').textContent = `Level: ${level.name}. ${$('introSub').textContent}`;
-if (ask.has('auto')) begin();
+if (campaign) $('introSub').textContent = `Campaign: ${campaign.name} by ${campaign.author}, stage ${campaign.stage} of ${campaign.stages}. ${$('introSub').textContent}`;
+else if (ask.has('campaign')) $('introSub').textContent = `That campaign could not be loaded, so this is the standard river. ${$('introSub').textContent}`;
+else if (asked) $('introSub').textContent = `Level: ${level.name}. ${$('introSub').textContent}`;
+if (ask.has('auto') || carry) begin();
 addEventListener('message', (e) => {
   if (e.origin !== location.origin || !e.data) return;
   if (e.data.type === 'sludge-boss') game.setBoss(e.data.boss, e.data.again); else if (e.data.type === 'sludge-god') G.god = !!e.data.on;
@@ -84,6 +103,7 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return;
   if (framed && e.code === 'Escape') parent.postMessage({ type: 'sludge-close' }, location.origin);
   if (!framed && G.attract && e.code === 'KeyL') location.href = './editor.html';
+  if (!framed && G.attract && e.code === 'KeyC') location.href = './campaigns.html';
   if (e.code === 'KeyQ' && !e.repeat) { pinned = pinned < 0 ? 2 : pinned - 1; if (pinned < 0) localStorage.removeItem('sludge-quality'); else localStorage.setItem('sludge-quality', QUALITY[pinned].name.toLowerCase()); setQuality(pinned < 0 ? guess : pinned); hud.flash(`Effects: ${pinned < 0 ? 'Auto' : QUALITY[pinned].name}`); }
   if (e.code === 'KeyH') $('bar').hidden = !$('bar').hidden; else if (e.code === 'KeyM') sound.mute(); else if (e.code === 'KeyN') { sound.unlock(); hud.flash(sound.toggleMusic() ? 'Music on' : 'Music off'); } else if (e.code === 'KeyJ') { if (!e.repeat) { const ids = Object.keys(TUNES), now = jukebox ?? sound.status().wants; jukebox = ids[(ids.indexOf(now) + 1) % ids.length]; sound.unlock(); hud.flash(TUNES[jukebox].replace(/ \(.*/, '')); } } else if (e.code === 'KeyB') { if (!e.repeat) game.dropBomb(); }
   else if (/^(Arrow|Space|Key[WASD])/.test(e.code)) {
@@ -130,6 +150,7 @@ function frame(now) {
   fps += (1 / dt - fps) * 0.04;
 
   while (acc >= STEP - 1e-6) { game.tick(STEP, input); sim.step(renderer, G.x, G.z - 4); acc -= STEP; }
+  if (campaign && !G.attract && !leaving && G.level > lap) nextStage();
   G.x += (P.x * 0.42 - G.x) * Math.min(1, dt * 4);
   fx.update(dt, camera.quaternion, (p) => { if (heightAt(p.x, p.z) < 0) sim.disturb(p.x, p.z, p.x, p.z, p.debris ? 0.4 : 0.26, p.debris ? -0.2 : -0.04, p.debris ? 0.4 : 0.1); });
   game.place();
