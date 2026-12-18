@@ -9,6 +9,7 @@ import { createLand } from './land.js';
 import { createParticles } from './particles.js';
 import { createSound } from './sound.js';
 import { createGame, SCROLL } from './game.js';
+import { loadModels } from './models.js';
 
 const $ = (id) => document.getElementById(id);
 if (!navigator.gpu) { $('fail').hidden = false; throw new Error('WebGPU not available'); }
@@ -60,6 +61,7 @@ const hud = {
   },
 };
 const pops = Array.from({ length: 14 }, () => { const e = document.createElement('i'); e.className = 'pop'; e.hidden = true; document.body.append(e); return e; }), spot = new THREE.Vector3(); let popAt = 0;
+await loadModels();
 const game = createGame({ scene, fx, sim, land, water, sound, hud }), { G, P } = game;
 
 const keys = new Set(), has = (...k) => k.some((c) => keys.has(c)) ? 1 : 0;

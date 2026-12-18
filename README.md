@@ -40,6 +40,7 @@ Open http://localhost:5195 in a browser with WebGPU (current Chrome, Edge or Saf
 - `simulation.js`: two layers of moving waves, plus a 512 x 512 ripple simulation that follows the camera. Its channels hold height, speed, foam and oil, so wakes, splashes and slicks are all real.
 - `water.js`: bends the picture of the river bed, absorbs light with depth, then adds sky, sun glitter, foam and the rainbow film on the oil. `taint` (0 to 1) drives the pollution.
 - `caustics.js`: sunlight on the river bed, bent by the same waves you see on the surface, so wakes and bomb blasts throw moving light on the stones. Adapted from Sierra Water by Rehan (see `CREDITS.md`).
+- `models.js` and `models/build.py`: ships, guns, boats and pick-ups are modelled in Blender by a script (`npm run models`), which writes `src/assets/models.glb` and `models/sludge.blend`. Each model is one mesh with its paint, baked crease shadow, roughness, metalness and glow stored per corner, so it draws in one call.
 - `river.js`: the river bed, islands and outpost spots, looping every 400 units.
 
 ## The music
